@@ -1,0 +1,15 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# AI Studio internal artifacts
+.aistudio/
+# Vercel / build artefacts
+.vercel
+*.tsbuildinfo
+# Bun lockfile (Vercel builds with npm + package-lock.json)
+bun.lock

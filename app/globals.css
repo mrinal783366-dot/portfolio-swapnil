@@ -1,0 +1,287 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@plugin "@tailwindcss/typography";
+
+:root {
+  --bg-canvas: #eef6ff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #e0eefc;
+  --border-hairline: #c7dcf2;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --accent-primary: #38bdf8;
+  --accent-secondary: #7dd3fc;
+  --accent-highlight: #bae6fd;
+}
+
+.dark {
+  --bg-canvas: #181a1f;
+  --bg-surface: #22252b;
+  --bg-subtle: #2b2f37;
+  --border-hairline: #343944;
+  --text-primary: #f1f5f9;
+  --text-secondary: #9ca3af;
+  --accent-primary: #38bdf8;
+  --accent-secondary: #7dd3fc;
+  --accent-highlight: #bae6fd;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-body), system-ui, sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes glow-pulse-blue {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.28))
+      drop-shadow(0 0 38px rgba(255, 255, 255, 0.16));
+  }
+  50% {
+    filter: drop-shadow(0 0 30px rgba(186, 230, 253, 0.45))
+      drop-shadow(0 0 56px rgba(56, 189, 248, 0.3));
+  }
+}
+
+/* Middle Hero Typography: Light White / Luminous Ice Color Animation in Dark Mode & Crisp Sky Spectrum in Light Mode */
+.animate-gradient-text {
+  background-image: linear-gradient(
+    110deg,
+    #0f172a 0%,
+    #0284c7 24%,
+    #0ea5e9 48%,
+    #4f46e5 72%,
+    #0f172a 100%
+  );
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 4.2s ease infinite;
+}
+
+.dark .animate-gradient-text {
+  background-image: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #f8fafc 22%,
+    #7dd3fc 46%,
+    #c7d2fe 70%,
+    #ffffff 100%
+  );
+}
+
+.animate-hero-sub-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #334155 0%,
+    #0284c7 35%,
+    #2563eb 68%,
+    #334155 100%
+  );
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 4.8s ease infinite;
+}
+
+.dark .animate-hero-sub-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #f8fafc 0%,
+    #e2e8f0 30%,
+    #7dd3fc 56%,
+    #f1f5f9 82%,
+    #f8fafc 100%
+  );
+}
+
+.animate-hero-glow {
+  animation: glow-pulse-blue 4.2s ease-in-out infinite;
+}
+
+/* 3D Light Blue Tactile Buttons (Light Mode) & Sleek 3D Dark Gray Buttons (Dark Mode) */
+.btn-3d-blue {
+  background: linear-gradient(180deg, #93c5fd 0%, #60a5fa 45%, #38bdf8 100%);
+  color: #082f49;
+  border: 1px solid #38bdf8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 4px 0 #0284c7,
+    0 8px 18px -4px rgba(14, 165, 233, 0.36);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d-blue:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #0284c7,
+    0 12px 24px -4px rgba(14, 165, 233, 0.45);
+}
+
+.btn-3d-blue:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 0 #0284c7,
+    0 4px 10px -2px rgba(14, 165, 233, 0.3);
+}
+
+.dark .btn-3d-blue {
+  background: linear-gradient(180deg, #3a3f4b 0%, #2a2e37 100%);
+  color: #f8fafc;
+  border: 1px solid #4b5262;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 #101216,
+    0 8px 18px -4px rgba(0, 0, 0, 0.65);
+}
+
+.dark .btn-3d-blue:hover {
+  background: linear-gradient(180deg, #434957 0%, #323742 100%);
+  border-color: #64748b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 5px 0 #101216,
+    0 12px 24px -4px rgba(0, 0, 0, 0.72);
+}
+
+.dark .btn-3d-blue:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 2px 0 #101216;
+}
+
+.btn-3d-secondary {
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #082f49;
+  border: 1px solid #7dd3fc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 3px 0 #38bdf8,
+    0 6px 14px -4px rgba(56, 189, 248, 0.28);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d-secondary:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #bae6fd 0%, #93c5fd 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 0 #0ea5e9,
+    0 10px 18px -4px rgba(56, 189, 248, 0.36);
+}
+
+.btn-3d-secondary:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 0 #0ea5e9;
+}
+
+.dark .btn-3d-secondary {
+  background: linear-gradient(180deg, #2d313a 0%, #21242b 100%);
+  color: #e5e7eb;
+  border: 1px solid #3c424f;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 0 #101216,
+    0 6px 14px -4px rgba(0, 0, 0, 0.55);
+}
+
+.dark .btn-3d-secondary:hover {
+  background: linear-gradient(180deg, #353a45 0%, #272b33 100%);
+  border-color: #4b5262;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 #101216,
+    0 10px 18px -4px rgba(0, 0, 0, 0.65);
+}
+
+.dark .btn-3d-secondary:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 #101216;
+}
+
+/* Colorful & Attractive 3D Download Button */
+.btn-3d-download {
+  background: linear-gradient(115deg, #5eead4 0%, #67e8f9 25%, #38bdf8 52%, #818cf8 78%, #f0abfc 100%);
+  background-size: 220% 220%;
+  color: #082f49;
+  border: 1px solid #bae6fd;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 5px 0 #1d4ed8,
+    0 14px 30px -5px rgba(56, 189, 248, 0.5);
+  animation: gradient-flow 4.5s ease infinite;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d-download:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    0 6px 0 #1d4ed8,
+    0 18px 36px -4px rgba(99, 102, 241, 0.55);
+}
+
+.btn-3d-download:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 2px 0 #1d4ed8,
+    0 6px 14px -4px rgba(56, 189, 248, 0.4);
+}

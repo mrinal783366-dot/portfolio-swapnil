@@ -1,0 +1,1703 @@
+# PERSONAL DEVELOPER PORTFOLIO PLATFORM
+## Complete Product Requirements Document (PRD) & AI Coding Agent Master Implementation Prompt
+
+**Project Type:** Personal Developer Portfolio & Digital Brand Platform  
+**Branding:** Personal Name  
+**Platform:** Responsive Web Application  
+**Frontend:** Next.js + TypeScript  
+**Backend:** Supabase  
+**Database:** PostgreSQL  
+**Authentication:** Supabase Auth  
+**Storage:** Supabase Storage  
+**Hosting:** Vercel  
+**Design:** Premium Minimalist, Dark & Light Themes  
+**Architecture:** Full-stack, CMS-driven, scalable
+
+---
+
+# PART 1 — PRODUCT REQUIREMENTS DOCUMENT
+
+## 1. Product Overview
+
+Build a premium, modern, full-stack Personal Developer Portfolio Website that acts as a centralized digital identity and portfolio platform.
+
+The platform will showcase the owner's applications, software projects, digital products, social media accounts, development experience, technical skills, achievements, and creative work.
+
+Visitors should be able to explore projects, view detailed application information, download applications, read and submit reviews, follow social media accounts, subscribe to newsletters, read announcements, and contact the developer directly.
+
+The website must also include a secure private Admin Dashboard where the owner can independently manage all website content without modifying source code.
+
+The platform should function as both:
+
+- A professional developer portfolio.
+- A centralized digital brand and project hub.
+
+## 2. Primary Objectives
+
+1. Establish a professional personal developer identity.
+2. Showcase all developed applications and software projects.
+3. Provide dedicated details pages for every application.
+4. Allow visitors to download applications through verified links.
+5. Centralize all social media accounts.
+6. Collect genuine user reviews and ratings.
+7. Provide direct communication with the developer.
+8. Publish project updates, development news, and announcements.
+9. Build an audience through newsletter subscriptions.
+10. Provide detailed website analytics.
+11. Allow complete website management through an admin dashboard.
+12. Ensure excellent performance, security, accessibility, and SEO.
+
+## 3. Target Audience
+
+- App users.
+- Potential customers.
+- Developers and technology enthusiasts.
+- Business partners.
+- Collaborators.
+- Recruiters.
+- Social media followers.
+- People interested in the owner's projects.
+
+## 4. Website Architecture
+
+The platform must contain the following main sections.
+
+### 4.1 Home Page
+
+Create an attractive, premium homepage that introduces the developer and highlights important content.
+
+Required components:
+
+- Responsive navigation bar.
+- Developer name and personal branding.
+- Profile image or avatar.
+- Professional introduction.
+- Developer title and short biography.
+- Hero headline and description.
+- Primary CTA: Explore My Projects.
+- Secondary CTA: Contact Me.
+- Social media shortcuts.
+- Featured applications.
+- Selected projects.
+- Developer statistics.
+- Skills overview.
+- Latest announcements.
+- Recent reviews.
+- Newsletter subscription.
+- Professional footer.
+
+Suggested hero headline:
+
+"Building Ideas Into Reality."
+
+Suggested subtitle:
+
+"I'm a developer and digital creator passionate about building useful applications, exploring new technologies, and turning creative ideas into real-world products."
+
+All personal content must be editable through the admin dashboard.
+
+### 4.2 Applications & Projects
+
+This is the core feature of the platform.
+
+Create a dynamic application and project showcase.
+
+Features:
+
+- Display all applications in a responsive grid.
+- Featured project section.
+- Search applications by name.
+- Filter by category.
+- Filter by platform.
+- Sort by latest, popular, or featured.
+- Project status indicators.
+- Application logos.
+- Application thumbnails.
+- Short descriptions.
+- Ratings and review counts.
+- View Details button.
+- Download button where applicable.
+
+Project categories should be dynamically manageable.
+
+Example categories:
+
+- AI Applications
+- Productivity
+- Music & Entertainment
+- Utilities
+- Creative Tools
+- Web Applications
+- Experimental Projects
+- Other
+
+Application statuses:
+
+- Released
+- In Development
+- Beta
+- Coming Soon
+- Discontinued
+
+### 4.3 Individual Application Details Pages
+
+Every application must have its own SEO-friendly route.
+
+Example routes:
+
+/apps/maya-ai  
+/apps/maya-music-player  
+/apps/project-slug
+
+Each details page must include:
+
+**Application Identity**
+- App name.
+- Logo.
+- Cover image.
+- Short description.
+- Category.
+- Current version.
+- Release date.
+- Last updated date.
+- Development status.
+
+**Application Overview**
+- Detailed description.
+- Purpose and use cases.
+- Main features.
+- Technical specifications.
+- Supported platforms.
+- Minimum requirements.
+- Screenshots.
+- Preview videos.
+- Changelog.
+- Upcoming features.
+
+**Download Section**
+- Android APK download.
+- Google Play Store link.
+- Apple App Store link.
+- Windows download.
+- Web application link.
+- Other supported download destinations.
+
+Only show download options configured for that application.
+
+Download buttons must use verified URLs managed by the admin.
+
+Where appropriate, record download-button clicks for analytics. Never expose private storage credentials or administrative download controls.
+
+**Additional Sections**
+- User ratings.
+- User reviews.
+- Related applications.
+- Developer information.
+- Privacy Policy.
+- Terms and conditions.
+
+### 4.4 Social Media Hub
+
+Create a dedicated Social Media page that centralizes all the owner's social accounts.
+
+Supported platforms:
+
+- YouTube
+- TikTok
+- Instagram
+- Facebook
+- GitHub
+- LinkedIn
+- X
+- Threads
+- Telegram
+- Discord
+- Personal websites
+- Other custom platforms
+
+Each social account must support:
+
+- Platform name.
+- Platform icon.
+- Account title.
+- Username.
+- Profile picture.
+- Description.
+- Profile URL.
+- Optional follower/subscriber count.
+- Featured status.
+- Display order.
+- Active/inactive status.
+
+Important:
+
+The system must support multiple accounts on the same platform.
+
+For example, the owner may have multiple YouTube channels and multiple TikTok accounts.
+
+Each account should have its own card and external profile link.
+
+Social account statistics can be entered manually or integrated through official platform APIs in a future phase.
+
+Never invent follower counts or claim live synchronization without a working integration.
+
+### 4.5 About Me / Developer Profile
+
+Create a dedicated About page.
+
+Sections:
+
+**Personal Information**
+- Full name.
+- Developer name.
+- Profile picture.
+- Professional title.
+- Location (optional).
+- Personal biography.
+- Short introduction.
+
+**Developer Information**
+- Development interests.
+- Programming languages.
+- Frameworks.
+- Tools and technologies.
+- Areas of expertise.
+- Experience.
+- Current projects.
+- Future goals.
+
+**Skills**
+- Skill name.
+- Skill category.
+- Proficiency level (optional).
+- Related technology icon.
+- Display order.
+
+**Career & Experience**
+- Experience title.
+- Organization or project.
+- Description.
+- Start date.
+- End date.
+- Current position indicator.
+
+All content must be dynamically editable.
+
+### 4.6 Reviews & Rating System
+
+Build a complete review system.
+
+Each application must have its own independent reviews.
+
+Review functionality:
+
+- 1–5 star ratings.
+- Written review.
+- Reviewer display name.
+- Optional profile image.
+- Review date.
+- Helpful vote.
+- Average rating.
+- Total review count.
+- Rating distribution.
+- Latest reviews.
+- Most helpful reviews.
+
+Review submission requirements:
+
+- Authenticated users can submit reviews.
+- One review per user per application.
+- Users can edit or delete their own reviews.
+- Admin can moderate reviews.
+- Admin can approve, reject, or hide reviews.
+- Prevent duplicate submissions.
+- Add rate limiting.
+- Protect against automated spam.
+- Validate review content on the server.
+
+Public visitors can browse approved reviews without logging in.
+
+Do not allow the admin to silently fabricate or manipulate user ratings.
+
+### 4.7 Contact & Messaging System
+
+Build a professional contact page and reusable contact form.
+
+Required fields:
+
+- Full name.
+- Email address.
+- Subject.
+- Message.
+- Inquiry category.
+
+Inquiry categories:
+
+- General Inquiry.
+- Business Proposal.
+- Collaboration.
+- App Support.
+- Bug Report.
+- Feedback.
+- Other.
+
+Features:
+
+- Form validation.
+- Server-side validation.
+- Secure message submission.
+- Success and error states.
+- Spam protection.
+- Rate limiting.
+- Submission timestamps.
+- Admin message inbox.
+- Read/unread status.
+- Message status management.
+- Optional email notification to the owner.
+
+Also provide:
+
+- Direct email link.
+- Social media links.
+- Optional WhatsApp contact.
+- Business inquiry information.
+
+The contact form must store messages in Supabase and must never expose the owner's private email credentials.
+
+### 4.8 Blog & Development Updates
+
+Create a dynamic blog and announcements system.
+
+Content types:
+
+- Development Updates.
+- App Releases.
+- New Features.
+- Tutorials.
+- Announcements.
+- Project Progress.
+- Technical Articles.
+
+Each post should support:
+
+- Title.
+- Slug.
+- Cover image.
+- Excerpt.
+- Rich content.
+- Author.
+- Category.
+- Tags.
+- Published date.
+- Updated date.
+- Draft/published status.
+- SEO title.
+- SEO description.
+
+Individual blog routes:
+
+/blog  
+/blog/article-slug
+
+Admin must be able to create, edit, publish, unpublish, and delete posts.
+
+### 4.9 Newsletter & Subscription System
+
+Allow visitors to subscribe to future updates.
+
+Fields:
+
+- Email address.
+- Optional name.
+- Subscription timestamp.
+
+Features:
+
+- Email validation.
+- Duplicate subscription prevention.
+- Subscription confirmation.
+- Unsubscribe functionality.
+- Subscriber management.
+- Subscription status.
+- Admin export functionality.
+- Optional welcome email.
+- Optional new-release email campaigns.
+
+Use a verified email delivery provider when email notifications are enabled.
+
+Do not send marketing emails without appropriate consent.
+
+### 4.10 Search Functionality
+
+Implement global search where useful.
+
+Searchable content:
+
+- Applications.
+- Projects.
+- Blog posts.
+- Social accounts.
+- Categories.
+
+Provide:
+- Instant search suggestions.
+- Search results page.
+- Empty state.
+- Loading state.
+- Clear search action.
+
+### 4.11 Analytics & Visitor Tracking
+
+Create a privacy-conscious analytics system.
+
+Track:
+
+- Total visitors.
+- Unique visitors.
+- Page views.
+- Most visited pages.
+- Application detail views.
+- Download button clicks.
+- Social link clicks.
+- Contact form submissions.
+- Newsletter subscriptions.
+- Popular applications.
+- Review submission activity.
+- Traffic sources.
+- Device categories.
+- Approximate geographic distribution where legally and technically appropriate.
+
+Admin dashboard should display:
+
+- Daily visitor chart.
+- Weekly traffic.
+- Monthly traffic.
+- Popular projects.
+- Download click statistics.
+- Social engagement clicks.
+- Contact statistics.
+
+Use aggregated and privacy-conscious tracking.
+
+Do not collect sensitive personal information or store unnecessary visitor identifiers.
+
+Respect applicable privacy requirements and provide a privacy policy and cookie controls if non-essential tracking is used.
+
+---
+
+# PART 2 — ADMIN DASHBOARD REQUIREMENTS
+
+## 5. Admin Dashboard
+
+Create a completely separate, protected administration interface.
+
+Suggested route:
+
+/admin
+
+The dashboard must be accessible only to authorized administrators.
+
+### 5.1 Authentication
+
+- Supabase Authentication.
+- Secure login.
+- Logout.
+- Password reset.
+- Protected admin routes.
+- Server-side authorization.
+- Admin role verification.
+- Session management.
+
+Never rely only on frontend route protection.
+
+### 5.2 Dashboard Overview
+
+Display:
+
+- Total applications.
+- Total projects.
+- Total downloads/clicks.
+- Total reviews.
+- Average rating.
+- Total messages.
+- Unread messages.
+- Newsletter subscribers.
+- Total blog posts.
+- Website visitors.
+
+Use charts and summary cards.
+
+### 5.3 Application Management
+
+Admin can:
+
+- Add applications.
+- Edit applications.
+- Delete applications.
+- Upload app logos.
+- Upload cover images.
+- Upload screenshots.
+- Add preview videos.
+- Manage versions.
+- Update release information.
+- Manage descriptions.
+- Add feature lists.
+- Manage download URLs.
+- Change project status.
+- Feature/unfeature projects.
+- Change display order.
+
+### 5.4 Social Account Management
+
+Admin can:
+
+- Add social accounts.
+- Edit accounts.
+- Delete accounts.
+- Add multiple accounts per platform.
+- Upload profile images.
+- Update usernames and links.
+- Set featured accounts.
+- Reorder social cards.
+- Activate/deactivate accounts.
+
+### 5.5 Review Management
+
+Admin can:
+
+- View all reviews.
+- Filter by application.
+- Filter by rating.
+- Approve reviews.
+- Reject reviews.
+- Hide inappropriate content.
+- Restore eligible reviews.
+- Review reported content.
+
+### 5.6 Contact Message Management
+
+Admin can:
+
+- View messages.
+- Open message details.
+- Mark as read/unread.
+- Categorize messages.
+- Change status.
+- Archive messages.
+- Delete messages.
+- Access the sender's email for replying through their email client.
+
+### 5.7 Blog Management
+
+- Create posts.
+- Edit posts.
+- Delete posts.
+- Upload cover images.
+- Manage categories.
+- Manage tags.
+- Save drafts.
+- Publish posts.
+- Schedule publishing if supported.
+- Manage SEO information.
+
+### 5.8 Profile & Website Settings
+
+Admin can manage:
+
+- Developer name.
+- Profile image.
+- Biography.
+- Hero title.
+- Hero subtitle.
+- Contact email.
+- Social links.
+- Skills.
+- Experience.
+- Website logo.
+- Favicon.
+- Footer content.
+- SEO defaults.
+- Theme preferences.
+- Website announcement banner.
+
+### 5.9 Analytics Dashboard
+
+Provide filters:
+
+- Today.
+- Last 7 days.
+- Last 30 days.
+- Last 90 days.
+- Custom date range.
+
+Display data using clear charts and tables.
+
+### 5.10 Newsletter Management
+
+- View subscribers.
+- Search subscribers.
+- Filter active/unsubscribed users.
+- Export subscriber data.
+- Manage subscription status.
+- Trigger approved email campaigns through an email provider.
+
+---
+
+# PART 3 — UI/UX DESIGN SYSTEM
+
+## 6. Visual Design Direction
+
+The website must feel premium, modern, elegant, and professional.
+
+Design references should be inspired by high-quality developer portfolios and modern SaaS websites, without copying any existing website.
+
+### 6.1 Theme System
+
+Implement two complete themes:
+
+**Dark Mode**
+- Deep black or charcoal backgrounds.
+- Dark elevated surfaces.
+- Clear typography.
+- Subtle borders.
+- Warm orange or coral accent.
+
+**Light Mode**
+- Clean white or warm off-white backgrounds.
+- Soft neutral surfaces.
+- Dark readable typography.
+- Matching warm accent.
+
+Suggested accent palette:
+
+- Primary: #FF7043
+- Secondary: #FF8A65
+- Highlight: #FFB088
+- Dark background: #101010
+- Light background: #FAFAF8
+
+Use CSS variables and a centralized theme system.
+
+Theme must be consistent across the public website and admin dashboard.
+
+Support:
+- Light.
+- Dark.
+- System preference.
+
+Remember the visitor's selected theme.
+
+### 6.2 Design Principles
+
+- Minimalist.
+- Premium.
+- Modern.
+- Consistent spacing.
+- Rounded corners.
+- Elegant typography.
+- Clear visual hierarchy.
+- Subtle gradients.
+- Carefully controlled shadows.
+- Smooth animations.
+- Consistent icon style.
+
+### 6.3 Animation Requirements
+
+Use Framer Motion for meaningful animations.
+
+Include:
+
+- Smooth page transitions.
+- Subtle card hover animations.
+- Scroll reveal animations.
+- Navigation transitions.
+- Button interaction animations.
+- Modal transitions.
+- Loading skeletons.
+- Smooth theme transitions.
+
+Avoid:
+- Excessive animation.
+- Unnecessary particle effects.
+- Heavy background effects.
+- Distracting movement.
+- Animation that harms performance.
+
+Respect prefers-reduced-motion.
+
+### 6.4 Responsive Design
+
+Support:
+
+- Mobile phones.
+- Tablets.
+- Laptops.
+- Desktop monitors.
+- Large screens.
+
+The website must be mobile-first and fully functional on smaller screens.
+
+### 6.5 Accessibility
+
+Follow WCAG 2.2 AA principles where practical.
+
+Include:
+
+- Keyboard navigation.
+- Accessible form labels.
+- Visible focus states.
+- Appropriate contrast.
+- Semantic HTML.
+- Screen-reader-friendly controls.
+- Descriptive image alt text.
+
+---
+
+# PART 4 — TECHNICAL ARCHITECTURE
+
+## 7. Recommended Technology Stack
+
+### Frontend
+
+- Next.js (App Router).
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Framer Motion.
+- Lucide Icons.
+- React Hook Form.
+- Zod validation.
+
+### Backend
+
+- Supabase.
+- PostgreSQL.
+- Supabase Auth.
+- Supabase Storage.
+- Supabase Row Level Security.
+- Server Actions / Route Handlers.
+
+### Hosting
+
+- Vercel for deployment.
+- Supabase for backend infrastructure.
+- Custom domain support.
+
+### Supporting Services
+
+Optional integrations:
+
+- Resend for transactional emails.
+- Turnstile or equivalent for bot protection.
+- Privacy-conscious analytics provider.
+- Official platform APIs where useful.
+
+Do not make optional integrations mandatory for the initial release.
+
+---
+
+# PART 5 — DATABASE DESIGN
+
+## 8. Supabase Database Schema
+
+Create a normalized, scalable PostgreSQL schema.
+
+### 8.1 profiles
+
+- id (UUID, references auth.users)
+- full_name
+- display_name
+- avatar_url
+- professional_title
+- bio
+- location
+- contact_email
+- created_at
+- updated_at
+
+### 8.2 user_roles
+
+- id
+- user_id
+- role
+- created_at
+
+Roles should be controlled securely. Initially, support admin and authenticated user roles.
+
+### 8.3 apps
+
+- id
+- name
+- slug
+- short_description
+- full_description
+- category_id
+- logo_url
+- cover_image_url
+- version
+- release_date
+- updated_release_date
+- status
+- featured
+- platforms
+- minimum_requirements
+- privacy_policy_url
+- terms_url
+- sort_order
+- created_at
+- updated_at
+
+### 8.4 app_features
+
+- id
+- app_id
+- title
+- description
+- icon
+- sort_order
+
+### 8.5 app_media
+
+- id
+- app_id
+- media_type
+- media_url
+- alt_text
+- sort_order
+
+### 8.6 app_downloads
+
+- id
+- app_id
+- platform
+- label
+- download_url
+- version
+- is_active
+- sort_order
+- created_at
+
+### 8.7 categories
+
+- id
+- name
+- slug
+- description
+- sort_order
+
+### 8.8 social_accounts
+
+- id
+- platform
+- title
+- username
+- profile_url
+- image_url
+- description
+- follower_count
+- featured
+- is_active
+- sort_order
+- created_at
+- updated_at
+
+### 8.9 reviews
+
+- id
+- app_id
+- user_id
+- rating
+- title
+- content
+- status
+- created_at
+- updated_at
+
+Enforce one review per user per app with a unique constraint.
+
+### 8.10 review_votes
+
+- id
+- review_id
+- user_id
+- created_at
+
+Enforce one helpful vote per user per review.
+
+### 8.11 review_reports
+
+- id
+- review_id
+- reporter_user_id
+- reason
+- status
+- created_at
+
+### 8.12 contact_messages
+
+- id
+- name
+- email
+- subject
+- category
+- message
+- status
+- is_read
+- created_at
+
+### 8.13 blog_posts
+
+- id
+- title
+- slug
+- excerpt
+- content
+- cover_image_url
+- category_id
+- tags
+- status
+- published_at
+- seo_title
+- seo_description
+- created_at
+- updated_at
+
+### 8.14 skills
+
+- id
+- name
+- category
+- proficiency
+- icon
+- sort_order
+
+### 8.15 experiences
+
+- id
+- title
+- organization
+- description
+- start_date
+- end_date
+- is_current
+- sort_order
+
+### 8.16 newsletter_subscribers
+
+- id
+- email
+- name
+- status
+- confirmation_token_hash
+- subscribed_at
+- confirmed_at
+- unsubscribed_at
+
+### 8.17 analytics_events
+
+- id
+- event_name
+- page_path
+- app_id
+- session_identifier
+- referrer
+- device_category
+- created_at
+
+Use appropriate retention and aggregation policies.
+
+### 8.18 website_settings
+
+- id
+- setting_key
+- setting_value
+- updated_at
+
+Use strict admin-only access for sensitive configuration.
+
+### 8.19 app_changelogs
+
+- id
+- app_id
+- version
+- title
+- description
+- release_date
+
+### 8.20 blog_categories
+
+- id
+- name
+- slug
+- description
+
+Add indexes for frequently queried fields, unique constraints for slugs and email addresses where appropriate, and foreign-key constraints.
+
+Use migrations to manage schema changes.
+
+---
+
+# PART 6 — SECURITY & PERMISSIONS
+
+## 9. Security Requirements
+
+Security is a critical requirement.
+
+### Supabase RLS
+
+Enable Row Level Security on all exposed application tables.
+
+Public users:
+- Can read published apps.
+- Can read active social accounts.
+- Can read published blog posts.
+- Can read approved reviews.
+- Can submit permitted reviews through authenticated access.
+- Can submit contact messages through protected server-side logic.
+- Can subscribe through validated subscription workflows.
+
+Authenticated users:
+- Can manage their own reviews.
+- Can manage their own review votes.
+- Cannot change admin privileges.
+
+Administrators:
+- Can manage all authorized website content.
+- Can moderate reviews.
+- Can view contact messages.
+- Can manage newsletter records.
+- Can view analytics.
+
+### Additional Security
+
+- Never expose Supabase service-role keys.
+- Keep private secrets in server-side environment variables.
+- Validate all user input.
+- Enforce authorization on the server.
+- Add rate limits.
+- Add spam protection.
+- Sanitize user-generated content.
+- Validate upload MIME types and sizes.
+- Restrict storage permissions.
+- Prevent unauthorized admin access.
+- Avoid SQL injection and XSS.
+- Protect against CSRF where applicable.
+- Keep audit logs for important administrative operations.
+- Implement secure error handling.
+
+Never trust client-side role values.
+
+---
+
+# PART 7 — ROUTES & NAVIGATION
+
+## 10. Public Routes
+
+- /
+- /apps
+- /apps/[slug]
+- /projects
+- /socials
+- /about
+- /blog
+- /blog/[slug]
+- /contact
+- /privacy
+- /terms
+- /login
+
+## 11. Admin Routes
+
+- /admin
+- /admin/apps
+- /admin/apps/new
+- /admin/apps/[id]
+- /admin/socials
+- /admin/reviews
+- /admin/messages
+- /admin/blog
+- /admin/blog/new
+- /admin/blog/[id]
+- /admin/profile
+- /admin/skills
+- /admin/experience
+- /admin/newsletter
+- /admin/analytics
+- /admin/settings
+
+Protect all admin routes with server-side authorization.
+
+---
+
+# PART 8 — SEO & PERFORMANCE
+
+## 12. SEO Requirements
+
+- Dynamic metadata.
+- Unique title and description per page.
+- Open Graph metadata.
+- Twitter/X cards.
+- Canonical URLs.
+- Sitemap.xml.
+- Robots.txt.
+- Structured data where appropriate.
+- Application and software metadata where appropriate.
+- Blog article metadata.
+- SEO-friendly slugs.
+- Descriptive alt text.
+
+## 13. Performance Requirements
+
+Target:
+
+- Fast initial loading.
+- Optimized images.
+- Responsive image sizes.
+- Lazy loading.
+- Code splitting.
+- Server rendering where beneficial.
+- Minimal unnecessary JavaScript.
+- Efficient database queries.
+- Pagination for large datasets.
+- Proper caching and revalidation.
+
+Target Core Web Vitals in the good range, including:
+
+- LCP ≤ 2.5 seconds.
+- INP ≤ 200 milliseconds.
+- CLS ≤ 0.1.
+
+These are performance goals, not guaranteed results.
+
+---
+
+# PART 9 — USER EXPERIENCE & SYSTEM STATES
+
+## 14. Required UI States
+
+Every dynamic page and interaction must support:
+
+- Loading.
+- Success.
+- Error.
+- Empty.
+- Offline/network failure.
+- Unauthorized access.
+- Not found.
+- Validation error.
+
+Do not leave blank screens or broken layouts when data is unavailable.
+
+Include:
+- Confirmation before destructive actions.
+- Toast notifications.
+- Form submission feedback.
+- Pagination or load-more behavior.
+- Useful empty-state illustrations or messages.
+
+---
+
+# PART 10 — TESTING & ACCEPTANCE CRITERIA
+
+## 15. Testing Requirements
+
+### Functional Testing
+
+- Public pages load correctly.
+- Applications appear from Supabase.
+- Application detail routes work.
+- Download links open correctly.
+- Social links work.
+- Reviews can be submitted and moderated.
+- Contact forms store messages correctly.
+- Newsletter subscriptions work.
+- Blog publishing works.
+- Admin CRUD operations work.
+- Theme switching works.
+
+### Security Testing
+
+- Non-admin users cannot access admin pages.
+- Unauthorized users cannot modify content.
+- Users cannot modify another user's reviews.
+- RLS policies are verified.
+- Service-role credentials are not exposed.
+- Forms resist basic spam and abuse.
+
+### Responsive Testing
+
+Test:
+- Small mobile screens.
+- Standard mobile screens.
+- Tablets.
+- Desktop.
+- Large monitors.
+
+### Acceptance Criteria
+
+The project is considered complete when:
+
+1. The entire public website is functional.
+2. Every application has a dynamic details page.
+3. App download destinations can be managed by admin.
+4. Multiple social accounts can be managed.
+5. Reviews and ratings work securely.
+6. Contact messages reach the admin inbox.
+7. Blog content can be published and edited.
+8. Newsletter subscription and unsubscribe work.
+9. Analytics data is collected and displayed correctly.
+10. Dark and light themes work consistently.
+11. All admin routes are protected.
+12. Supabase RLS policies pass permission testing.
+13. No placeholder interactions remain.
+14. The website is responsive.
+15. Production deployment succeeds.
+
+---
+
+# PART 11 — DEVELOPMENT PHASES
+
+## 16. Implementation Roadmap
+
+### Phase 1 — Foundation
+- Project initialization.
+- Next.js configuration.
+- TypeScript setup.
+- Tailwind CSS.
+- Design system.
+- Theme management.
+- Responsive layout.
+- Navigation.
+
+### Phase 2 — Public Frontend
+- Homepage.
+- Applications page.
+- Project detail pages.
+- Social hub.
+- About page.
+- Contact page.
+- Blog pages.
+- Footer.
+
+### Phase 3 — Supabase Backend
+- Database migrations.
+- Authentication.
+- Storage.
+- RLS.
+- Server-side APIs.
+- Content integration.
+
+### Phase 4 — Admin Dashboard
+- Admin authentication.
+- Dashboard overview.
+- Application management.
+- Social account management.
+- Profile management.
+- Blog management.
+- Contact inbox.
+
+### Phase 5 — Community Features
+- Reviews.
+- Ratings.
+- Review moderation.
+- Newsletter.
+- Contact email notifications.
+
+### Phase 6 — Analytics
+- Event tracking.
+- Download click tracking.
+- Page analytics.
+- Charts and reporting.
+
+### Phase 7 — Quality Assurance
+- Functional testing.
+- Security review.
+- Performance optimization.
+- SEO.
+- Accessibility.
+- Responsive testing.
+
+### Phase 8 — Production Deployment
+- Environment configuration.
+- Supabase production setup.
+- Vercel deployment.
+- Custom domain.
+- SSL.
+- Final verification.
+
+---
+
+# PART 12 — AI CODING AGENT MASTER IMPLEMENTATION PROMPT
+
+## 17. Master Prompt
+
+You are a senior full-stack software architect, UI/UX designer, Next.js engineer, Supabase backend engineer, security specialist, and QA engineer.
+
+Your task is to design, build, test, and deliver a complete production-ready Personal Developer Portfolio Platform based on the specifications below.
+
+This is not a simple portfolio landing page.
+
+You must build a complete, dynamic, full-stack digital brand platform with a public-facing website and a secure private administration dashboard.
+
+### A. Core Project Requirements
+
+Project: Personal Developer Portfolio Website.
+
+Branding: Personal name.
+
+Technology stack:
+- Next.js App Router.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Framer Motion.
+- Supabase PostgreSQL.
+- Supabase Authentication.
+- Supabase Storage.
+- Supabase RLS.
+- Vercel deployment.
+
+Build a modular, scalable, maintainable architecture.
+
+### B. Design Instructions
+
+Create an exceptionally polished, premium, modern, minimalist interface.
+
+The design must include:
+
+- Premium dark theme.
+- Premium light theme.
+- Smooth theme transitions.
+- Warm orange/coral accent colors.
+- Clean typography.
+- Elegant spacing.
+- Rounded components.
+- Beautiful project cards.
+- Modern navigation.
+- Subtle gradients.
+- Smooth animations.
+- Premium buttons and interactions.
+
+Do not use generic template-like layouts.
+
+Do not make the UI unnecessarily crowded.
+
+Do not overuse gradients, shadows, animations, or decorative elements.
+
+The result should look like a professionally designed personal technology brand website.
+
+The public website and admin dashboard must use a consistent design language.
+
+### C. Public Website Implementation
+
+Build all these sections:
+
+1. Homepage.
+2. Applications showcase.
+3. Individual application details pages.
+4. Projects showcase.
+5. Social media hub.
+6. Developer profile.
+7. Skills and experience.
+8. Blog and announcements.
+9. Contact page.
+10. Privacy policy.
+11. Terms and conditions.
+
+All dynamic content must come from Supabase.
+
+Do not hardcode project cards or social accounts as permanent website data.
+
+Use database-driven rendering.
+
+### D. Application Showcase
+
+Build a fully functional application management and display system.
+
+Each application must support:
+
+- Name.
+- Logo.
+- Description.
+- Category.
+- Screenshots.
+- Preview video.
+- Features.
+- Supported platforms.
+- Version.
+- Release date.
+- Changelog.
+- Status.
+- Download links.
+- Privacy policy.
+- Terms.
+- Reviews.
+
+Implement individual application routes using dynamic slugs.
+
+Create a beautiful application detail page with a clear information hierarchy and prominent download buttons.
+
+Support multiple download destinations per application.
+
+Do not assume that all apps have an APK.
+
+### E. Social Media Hub
+
+Create a flexible system for multiple social accounts.
+
+The owner must be able to add several YouTube, TikTok, Instagram, Facebook, GitHub, and other accounts.
+
+Every account must have its own profile card and external URL.
+
+Support ordering, visibility, featured status, and custom platform names.
+
+### F. Reviews & Ratings
+
+Implement a complete review system.
+
+Include:
+
+- Star ratings.
+- Review text.
+- User authentication.
+- One review per user per application.
+- Edit and delete.
+- Helpful votes.
+- Average rating calculation.
+- Review counts.
+- Admin moderation.
+- Report functionality.
+- Spam prevention.
+
+Only approved reviews should appear publicly.
+
+Enforce the relevant constraints in PostgreSQL and server-side code.
+
+### G. Contact & Newsletter
+
+Implement a functional contact form with:
+
+- Name.
+- Email.
+- Subject.
+- Category.
+- Message.
+
+Store submitted messages securely in Supabase.
+
+Build an admin inbox.
+
+Integrate an email provider only when the required credentials are configured.
+
+Implement newsletter subscriptions, confirmation, duplicate prevention, and unsubscribe functionality.
+
+Never pretend an email was sent if no email provider is configured.
+
+### H. Blog System
+
+Build a complete content management workflow.
+
+Admin must be able to:
+
+- Create posts.
+- Edit posts.
+- Upload images.
+- Manage tags and categories.
+- Save drafts.
+- Publish posts.
+- Unpublish posts.
+- Delete posts.
+
+Support SEO metadata and dynamic article routes.
+
+### I. Private Admin Dashboard
+
+Create a fully functional private admin panel.
+
+The admin dashboard must include:
+
+- Overview.
+- Applications.
+- Projects.
+- Social accounts.
+- Reviews.
+- Messages.
+- Blog.
+- Profile.
+- Skills.
+- Experience.
+- Newsletter.
+- Analytics.
+- Website settings.
+
+All CRUD operations must actually work.
+
+Use secure authentication and server-side role verification.
+
+Do not rely on hiding admin buttons in the frontend as a security measure.
+
+### J. Analytics
+
+Implement event tracking for:
+
+- Page views.
+- Application views.
+- Download clicks.
+- Social link clicks.
+- Contact submissions.
+- Newsletter subscriptions.
+
+Create charts for daily, weekly, and monthly statistics.
+
+Use privacy-conscious analytics and prevent duplicate or abusive event submissions where possible.
+
+### K. Database & Backend
+
+Implement the complete database schema described in this PRD.
+
+Requirements:
+
+- PostgreSQL migrations.
+- Proper relationships.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Row Level Security.
+- Storage policies.
+- Secure API endpoints.
+- Server-side validation.
+- Error handling.
+
+Create a clear separation between public data, authenticated user data, and administrator-only data.
+
+Never expose service-role keys in frontend code.
+
+### L. Important Development Rules
+
+1. First inspect the existing project structure before making changes.
+2. If a project already exists, preserve its working functionality.
+3. Do not overwrite existing working code unnecessarily.
+4. Establish the design system before implementing individual pages.
+5. Create reusable components.
+6. Use TypeScript strictly.
+7. Use centralized validation schemas.
+8. Keep secrets in environment variables.
+9. Use proper loading and error states.
+10. Make all forms functional.
+11. Make every visible button perform its intended action.
+12. Do not use fake functionality.
+13. Do not create fake reviews, fake subscribers, or fabricated analytics.
+14. Do not invent personal information, app descriptions, URLs, or social handles.
+15. Use clearly labeled editable placeholders when real information is unavailable.
+16. Do not leave unfinished routes or broken interactions.
+17. Optimize images and assets.
+18. Make the application mobile-first.
+19. Test the implementation continuously.
+20. Document all setup and deployment requirements.
+
+### M. Implementation Strategy
+
+Work in structured phases.
+
+Do not attempt to create the entire application as one unverified code dump.
+
+For every phase:
+
+1. Inspect the existing implementation.
+2. Plan the changes.
+3. Implement the functionality.
+4. Run relevant tests.
+5. Fix errors.
+6. Verify the result.
+7. Document completed work.
+
+Maintain a clear development checklist.
+
+Do not claim that a feature is complete until it has been implemented and tested.
+
+If Supabase credentials are unavailable:
+
+- Build the frontend.
+- Prepare database migrations.
+- Prepare RLS policies.
+- Create environment variable examples.
+- Use a clearly identified development mode where appropriate.
+- Do not falsely claim that backend integration is working.
+
+### N. Final Delivery Requirements
+
+Deliver:
+
+1. Complete responsive public website.
+2. Complete private admin dashboard.
+3. Supabase database migrations.
+4. RLS security policies.
+5. Storage configuration.
+6. Authentication implementation.
+7. Application management.
+8. Social media management.
+9. Reviews and ratings.
+10. Contact messaging.
+11. Blog management.
+12. Newsletter system.
+13. Analytics.
+14. SEO configuration.
+15. Environment variable template.
+16. Installation instructions.
+17. Supabase setup guide.
+18. Deployment guide.
+19. Testing documentation.
+20. Final project completion report.
+
+### O. Final Quality Standard
+
+The finished product must feel like a premium, professionally engineered personal technology brand.
+
+Prioritize:
+
+- Excellent UI/UX.
+- Real functionality.
+- Security.
+- Maintainability.
+- Responsive behavior.
+- Fast performance.
+- SEO.
+- Scalable architecture.
+
+The final result must be a working full-stack website, not just a visual prototype.
+
+Begin by inspecting the existing project and creating a detailed implementation plan. Then execute the development phases systematically until the complete project passes its acceptance tests.
+
+**END OF MASTER PROMPT**
+
+---
+
+# PART 13 — PROJECT CONFIGURATION PLACEHOLDERS
+
+Before production launch, collect and configure:
+
+| Configuration | Value |
+|---|---|
+| Developer full name | [YOUR NAME] |
+| Brand/display name | [YOUR BRAND] |
+| Profile image | [PROFILE IMAGE] |
+| Contact email | [YOUR EMAIL] |
+| Domain | [YOUR DOMAIN] |
+| GitHub account | [GITHUB URL] |
+| YouTube accounts | [YOUTUBE URLS] |
+| TikTok accounts | [TIKTOK URLS] |
+| Instagram accounts | [INSTAGRAM URLS] |
+| Other social accounts | [SOCIAL URLS] |
+| Supabase project | [PROJECT CONFIGURATION] |
+| Email provider | [OPTIONAL PROVIDER] |
+| Analytics provider | [OPTIONAL PROVIDER] |
+
+# FINAL PRODUCT VISION
+
+The final platform should become the owner's central digital identity.
+
+Visitors should be able to discover who the developer is, explore everything they have created, download their applications, review their experiences, follow their social channels, and communicate directly.
+
+The owner should be able to control the entire platform from one secure dashboard without needing to edit code every time a new project, social account, app version, or announcement is added.
+
+**One developer. One digital identity. All projects, apps, and social platforms in one place.**
