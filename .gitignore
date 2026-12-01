@@ -13,3 +13,6 @@ coverage/
 *.tsbuildinfo
 # Bun lockfile (Vercel builds with npm + package-lock.json)
 bun.lock
+
+# WorkBuddy workspace metadata (local only)
+.workbuddy-ai/
