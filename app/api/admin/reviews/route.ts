@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { apps, reviewReports, reviews } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsDeleteByNumericId,
+  cmsDeleteWhere,
+  cmsListAll,
+  cmsUpdateByNumericId,
+  query,
+  type CmsRow,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
+
+const timeOf = (value: unknown) => {
+  const time = value ? new Date(value as string | Date).getTime() : 0;
+  return Number.isNaN(time) ? 0 : time;
+};
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
@@ -10,13 +21,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const [allReviews, allApps, allReports] = await Promise.all([
-      db.select().from(reviews).orderBy(desc(reviews.createdAt)),
-      db.select({ id: apps.id, name: apps.name, slug: apps.slug }).from(apps),
-      db.select().from(reviewReports).orderBy(desc(reviewReports.createdAt)),
+      cmsListAll(APPWRITE_COLLECTIONS.reviews),
+      cmsListAll(APPWRITE_COLLECTIONS.apps),
+      cmsListAll(APPWRITE_COLLECTIONS.reviewReports),
     ]);
 
     const appMap = new Map(allApps.map((a) => [a.id, a]));
-    const reportsByReview = new Map<number, typeof allReports>();
+    const reportsByReview = new Map<number, CmsRow[]>();
     for (const rep of allReports) {
       const list = reportsByReview.get(rep.reviewId) ?? [];
       list.push(rep);
@@ -24,12 +35,16 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({
-      reviews: allReviews.map((r) => ({
-        ...r,
-        appName: appMap.get(r.appId)?.name ?? `App #${r.appId}`,
-        reports: reportsByReview.get(r.id) ?? [],
-      })),
-      apps: allApps,
+      reviews: allReviews
+        .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+        .map((r) => ({
+          ...r,
+          appName: appMap.get(r.appId)?.name ?? `App #${r.appId}`,
+          reports: reportsByReview.get(r.id) ?? [],
+        })),
+      apps: allApps
+        .map((a) => ({ id: a.id, name: a.name, slug: a.slug }))
+        .sort((a, b) => a.id - b.id),
     });
   } catch (err) {
     console.error('Admin reviews fetch failed:', err);
@@ -53,21 +68,27 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid review moderation payload' }, { status: 400 });
     }
 
-    const [updated] = await db
-      .update(reviews)
-      .set({ status, updatedAt: new Date() })
-      .where(eq(reviews.id, reviewId))
-      .returning();
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.reviews,
+      reviewId,
+      { status }
+    );
 
     if (!updated) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
 
     if (status === 'approved' || status === 'hidden' || status === 'rejected') {
-      await db
-        .update(reviewReports)
-        .set({ status: 'resolved' })
-        .where(eq(reviewReports.reviewId, reviewId));
+      const reports = await cmsListAll(APPWRITE_COLLECTIONS.reviewReports, [
+        query.equal('reviewId', reviewId),
+      ]);
+      await Promise.all(
+        reports.map((report) =>
+          cmsUpdateByNumericId(APPWRITE_COLLECTIONS.reviewReports, Number(report.id), {
+            status: 'resolved',
+          }).catch(() => undefined)
+        )
+      );
     }
 
     await recordAuditLog({
@@ -96,7 +117,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    await db.delete(reviews).where(eq(reviews.id, reviewId));
+    await cmsDeleteWhere(APPWRITE_COLLECTIONS.reviewReports, 'reviewId', reviewId);
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.reviews, reviewId);
     await recordAuditLog({
       actorUid: gate.auth.uid,
       actorEmail: gate.auth.email,

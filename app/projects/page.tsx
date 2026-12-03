@@ -27,7 +27,7 @@ export default async function ProjectsPage() {
         apps={serialized}
         categories={categories}
         heading="Projects"
-        subheading="Dedicated creative and engineering initiatives including Maya Studio and Neel Studio."
+        subheading="Software experiments, utilities, and standalone engineering projects."
       />
     </PublicShell>
   );

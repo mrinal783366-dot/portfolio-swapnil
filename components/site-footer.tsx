@@ -80,8 +80,8 @@ export function SiteFooter({ siteName, tagline, contactEmail }: SiteFooterProps)
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login" className="hover:text-[#0F172A] dark:hover:text-white">
-                    Account &amp; Admin
+                  <Link href="/admin" className="hover:text-[#0F172A] dark:hover:text-white">
+                    Admin Panel
                   </Link>
                 </li>
               </ul>

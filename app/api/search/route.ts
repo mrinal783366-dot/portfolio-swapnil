@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { apps, blogPosts, categories, socialAccounts } from '@/src/db/schema.ts';
-import { ensureSeeded } from '@/src/db/seed.ts';
+import { APPWRITE_COLLECTIONS, cmsListAll, query } from '@/src/db/cms-store';
 
 export async function GET(req: NextRequest) {
-  await ensureSeeded();
   const q = (req.nextUrl.searchParams.get('q') ?? '').trim().toLowerCase();
   if (!q) {
     return NextResponse.json({
@@ -18,18 +14,22 @@ export async function GET(req: NextRequest) {
 
   try {
     const [allApps, allPosts, allSocials, allCategories] = await Promise.all([
-      db.select().from(apps).where(eq(apps.isPublished, true)),
-      db.select().from(blogPosts).where(eq(blogPosts.status, 'published')),
-      db.select().from(socialAccounts).where(eq(socialAccounts.isActive, true)),
-      db.select().from(categories),
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+      cmsListAll(APPWRITE_COLLECTIONS.blogPosts, [
+        query.equal('status', 'published'),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.socialAccounts, [
+        query.equal('isActive', true),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.categories),
     ]);
 
     return NextResponse.json({
       apps: allApps
         .filter(
           (a) =>
-            a.name.toLowerCase().includes(q) ||
-            a.shortDescription.toLowerCase().includes(q)
+            String(a.name ?? '').toLowerCase().includes(q) ||
+            String(a.shortDescription ?? '').toLowerCase().includes(q)
         )
         .slice(0, 8)
         .map((a) => ({
@@ -43,8 +43,8 @@ export async function GET(req: NextRequest) {
       posts: allPosts
         .filter(
           (p) =>
-            p.title.toLowerCase().includes(q) ||
-            p.excerpt.toLowerCase().includes(q)
+            String(p.title ?? '').toLowerCase().includes(q) ||
+            String(p.excerpt ?? '').toLowerCase().includes(q)
         )
         .slice(0, 6)
         .map((p) => ({
@@ -57,9 +57,9 @@ export async function GET(req: NextRequest) {
       socials: allSocials
         .filter(
           (s) =>
-            s.title.toLowerCase().includes(q) ||
-            s.platform.toLowerCase().includes(q) ||
-            s.username.toLowerCase().includes(q)
+            String(s.title ?? '').toLowerCase().includes(q) ||
+            String(s.platform ?? '').toLowerCase().includes(q) ||
+            String(s.username ?? '').toLowerCase().includes(q)
         )
         .slice(0, 6)
         .map((s) => ({
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
           profileUrl: s.profileUrl,
         })),
       categories: allCategories
-        .filter((c) => c.name.toLowerCase().includes(q))
+        .filter((c) => String(c.name ?? '').toLowerCase().includes(q))
         .slice(0, 6),
     });
   } catch (err) {

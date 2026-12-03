@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Flag, Pencil, Star, ThumbsUp, Trash2 } from 'lucide-react';
-import { useAuth, useToast } from './providers';
+import { Flag, Star, ThumbsUp } from 'lucide-react';
+import { useToast } from './providers';
 import { RatingSummary } from '@/lib/portfolio-logic';
 
 export interface ReviewItem {
   id: number;
-  userId: number;
+  userId?: number | null;
   authorName: string;
   authorAvatarUrl: string | null;
   rating: number;
@@ -30,18 +30,18 @@ export function AppReviews({
   initialReviews,
   initialSummary,
 }: AppReviewsProps) {
-  const { sessionUser, idToken, signInWithGoogle } = useAuth();
   const { toast } = useToast();
 
   const [reviewsList, setReviewsList] = useState<ReviewItem[]>(initialReviews);
   const [sortBy, setSortBy] = useState<'helpful' | 'latest'>('helpful');
 
   // Form state
+  const [authorName, setAuthorName] = useState('');
   const [rating, setRating] = useState(5);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [editingReviewId, setEditingReviewId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [votedIds, setVotedIds] = useState<number[]>([]);
 
   // Report modal state
   const [reportingId, setReportingId] = useState<number | null>(null);
@@ -77,39 +77,23 @@ export function AppReviews({
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!idToken) {
-      toast('Please sign in first to submit a review.', 'error');
+    if (authorName.trim().length < 2) {
+      toast('Please add your name before submitting.', 'error');
       return;
     }
     setSubmitting(true);
     try {
-      const isEdit = editingReviewId !== null;
       const res = await fetch('/api/reviews', {
-        method: isEdit ? 'PATCH' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify(
-          isEdit
-            ? { reviewId: editingReviewId, rating, title, content }
-            : { appId, rating, title, content }
-        ),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appId, authorName, rating, title, content }),
       });
       const data = await res.json();
       if (!res.ok) {
         toast(data.error || 'Could not save review.', 'error');
       } else {
-        if (isEdit) {
-          setReviewsList((prev) =>
-            prev.map((r) => (r.id === data.review.id ? data.review : r))
-          );
-          setEditingReviewId(null);
-          toast('Your review has been updated.');
-        } else {
-          setReviewsList((prev) => [data.review, ...prev]);
-          toast('Thank you! Your review is now live.');
-        }
+        setReviewsList((prev) => [data.review, ...prev]);
+        toast('Thank you! Your review is now live.');
         setTitle('');
         setContent('');
         setRating(5);
@@ -121,34 +105,10 @@ export function AppReviews({
     }
   };
 
-  const handleDeleteReview = async (reviewId: number) => {
-    if (!idToken) return;
-    try {
-      const res = await fetch(`/api/reviews?reviewId=${reviewId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
-      if (res.ok) {
-        setReviewsList((prev) => prev.filter((r) => r.id !== reviewId));
-        toast('Review deleted.');
-      } else {
-        const d = await res.json();
-        toast(d.error || 'Failed to delete review.', 'error');
-      }
-    } catch {
-      toast('Network error deleting review.', 'error');
-    }
-  };
-
   const handleHelpfulVote = async (reviewId: number) => {
-    if (!idToken) {
-      toast('Sign in with Google to vote on helpful reviews.', 'error');
-      return;
-    }
     try {
       const res = await fetch(`/api/reviews/${reviewId}/vote`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${idToken}` },
       });
       const data = await res.json();
       if (res.ok) {
@@ -157,6 +117,12 @@ export function AppReviews({
             r.id === reviewId ? { ...r, helpfulCount: data.helpfulCount } : r
           )
         );
+        setVotedIds((prev) => [...prev, reviewId]);
+      } else if (res.status === 409) {
+        setVotedIds((prev) => [...prev, reviewId]);
+        toast(data.error || 'You already marked this review as helpful.');
+      } else {
+        toast(data.error || 'Unable to register vote.', 'error');
       }
     } catch {
       toast('Unable to register vote.', 'error');
@@ -165,14 +131,11 @@ export function AppReviews({
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!idToken || !reportingId) return;
+    if (!reportingId) return;
     try {
       const res = await fetch(`/api/reviews/${reportingId}/report`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: reportReason }),
       });
       const data = await res.json();
@@ -196,7 +159,7 @@ export function AppReviews({
             Ratings &amp; Reviews
           </h2>
           <p className="mt-1 text-sm text-[#475569] dark:text-[#9CA3AF]">
-            Verified community feedback for {appName}.
+Community feedback for {appName}.
           </p>
         </div>
 
@@ -259,71 +222,32 @@ export function AppReviews({
 
       {/* Write / Edit Review Form */}
       <div className="rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] p-6">
-        {!sessionUser ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                Share your experience with {appName}
-              </h3>
-              <p className="text-sm text-[#475569] dark:text-[#9CA3AF] mt-1">
-                Sign in with Google to leave one verified rating and review.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => signInWithGoogle().catch(() => toast('Sign-in cancelled', 'error'))}
-              className="btn-3d-blue inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Sign in to Review
-            </button>
+        <form onSubmit={handleSubmitReview} className="space-y-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              Share your experience with {appName}
+            </h3>
+            <p className="text-sm text-[#475569] dark:text-[#9CA3AF] mt-1">
+              No account needed. Reviews are public and moderated for spam.
+            </p>
           </div>
-        ) : (
-          <form onSubmit={handleSubmitReview} className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                {editingReviewId ? 'Edit your review' : `Write a review as ${sessionUser.displayName}`}
-              </h3>
-              {editingReviewId ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingReviewId(null);
-                    setTitle('');
-                    setContent('');
-                    setRating(5);
-                  }}
-                  className="text-xs text-[#475569] underline"
-                >
-                  Cancel edit
-                </button>
-              ) : null}
-            </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#475569] dark:text-[#9CA3AF]">
-                Your rating:
-              </span>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setRating(num)}
-                    aria-label={`Rate ${num} stars`}
-                    className="p-1 cursor-pointer"
-                  >
-                    <Star
-                      className={`h-5 w-5 ${
-                        num <= rating
-                          ? 'fill-[#38BDF8] text-[#38BDF8]'
-                          : 'text-[#C7DCF2] dark:text-[#343944]'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="review-author" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+                Your name
+              </label>
+              <input
+                id="review-author"
+                type="text"
+                required
+                maxLength={160}
+                value={authorName}
+                onChange={(e) => setAuthorName(e.target.value)}
+                placeholder="How should we credit you?"
+                className="w-full rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2 text-sm text-[#0F172A] dark:text-[#F1F5F9]"
+              />
             </div>
-
             <div>
               <label htmlFor="review-title" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
                 Headline (optional)
@@ -331,37 +255,64 @@ export function AppReviews({
               <input
                 id="review-title"
                 type="text"
+                maxLength={120}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Summarize your impression"
                 className="w-full rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2 text-sm text-[#0F172A] dark:text-[#F1F5F9]"
               />
             </div>
+          </div>
 
-            <div>
-              <label htmlFor="review-content" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
-                Review
-              </label>
-              <textarea
-                id="review-content"
-                required
-                rows={3}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="What works well? How do you use it in your workflow?"
-                className="w-full rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2 text-sm text-[#0F172A] dark:text-[#F1F5F9]"
-              />
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-[#475569] dark:text-[#9CA3AF]">
+              Your rating:
+            </span>
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setRating(num)}
+                  aria-label={`Rate ${num} stars`}
+                  className="p-1 cursor-pointer"
+                >
+                  <Star
+                    className={`h-5 w-5 ${
+                      num <= rating
+                        ? 'fill-[#38BDF8] text-[#38BDF8]'
+                        : 'text-[#C7DCF2] dark:text-[#343944]'
+                    }`}
+                  />
+                </button>
+              ))}
             </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-3d-blue rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? 'Saving...' : editingReviewId ? 'Update Review' : 'Submit Review'}
-            </button>
-          </form>
-        )}
+          <div>
+            <label htmlFor="review-content" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+              Review
+            </label>
+            <textarea
+              id="review-content"
+              required
+              rows={3}
+              maxLength={2000}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What works well? How do you use it in your workflow?"
+              className="w-full rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2 text-sm text-[#0F172A] dark:text-[#F1F5F9]"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-3d-blue rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+          >
+            {submitting ? 'Saving...' : 'Submit Review'}
+          </button>
+        </form>
       </div>
 
       {/* Reviews List */}
@@ -371,15 +322,12 @@ export function AppReviews({
             No reviews yet for {appName}.
           </p>
           <p className="mt-1 text-xs text-[#475569] dark:text-[#9CA3AF]">
-            Be the first verified user to share honest feedback.
+            Be the first to share honest feedback — no account needed.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {sortedReviews.map((review) => {
-            const isOwner =
-              sessionUser &&
-              review.authorName.toLowerCase() === sessionUser.displayName.toLowerCase();
             return (
               <article
                 key={review.id}
@@ -418,53 +366,22 @@ export function AppReviews({
                     <button
                       type="button"
                       onClick={() => handleHelpfulVote(review.id)}
+                      disabled={votedIds.includes(review.id)}
                       aria-label={`Mark review by ${review.authorName} helpful`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7DCF2] dark:border-[#343944] px-2.5 py-1 text-xs text-[#475569] dark:text-[#9CA3AF] hover:border-[#38BDF8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer tabular-nums"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7DCF2] dark:border-[#343944] px-2.5 py-1 text-xs text-[#475569] dark:text-[#9CA3AF] hover:border-[#38BDF8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer tabular-nums disabled:opacity-60 disabled:cursor-default"
                     >
                       <ThumbsUp className="h-3.5 w-3.5" />
                       Helpful ({review.helpfulCount})
                     </button>
 
-                    {isOwner ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingReviewId(review.id);
-                            setRating(review.rating);
-                            setTitle(review.title ?? '');
-                            setContent(review.content);
-                          }}
-                          aria-label="Edit your review"
-                          className="p-1.5 text-[#475569] hover:text-[#0284C7] dark:hover:text-[#7DD3FC] cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteReview(review.id)}
-                          aria-label="Delete your review"
-                          className="p-1.5 text-[#475569] hover:text-rose-500 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!idToken) {
-                            toast('Please sign in to report inappropriate content.', 'error');
-                            return;
-                          }
-                          setReportingId(review.id);
-                        }}
-                        aria-label={`Report review by ${review.authorName}`}
-                        className="p-1.5 text-[#475569] hover:text-rose-500 cursor-pointer"
-                      >
-                        <Flag className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setReportingId(review.id)}
+                      aria-label={`Report review by ${review.authorName}`}
+                      className="p-1.5 text-[#475569] hover:text-rose-500 cursor-pointer"
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
 

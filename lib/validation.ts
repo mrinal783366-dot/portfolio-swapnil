@@ -18,13 +18,14 @@ export function sanitizeSafeUrl(rawUrl: string): string | null {
 }
 
 export function slugify(input: string): string {
-  return input
+  const slug = input
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
+  return slug || `item-${Date.now().toString(36)}`;
 }
 
 const safeOptionalUrlSchema = z
@@ -73,6 +74,7 @@ export const newsletterSubscribeSchema = z.object({
 
 export const reviewCreateSchema = z.object({
   appId: z.number().int().positive(),
+  authorName: z.string().trim().min(2, 'Please add your name').max(160),
   rating: z.number().int().min(1).max(5),
   title: z.string().trim().max(120).optional().default(''),
   content: z
@@ -97,10 +99,10 @@ export const reviewReportSchema = z.object({
 });
 
 export const appInputSchema = z.object({
-  name: z.string().trim().min(2).max(120),
+  name: z.string().trim().min(2, 'App name must be at least 2 characters').max(120),
   slug: z.string().trim().min(2).max(120),
-  shortDescription: z.string().trim().min(10).max(300),
-  fullDescription: z.string().trim().min(20).max(20000),
+  shortDescription: z.string().trim().min(3, 'Short description is required').max(500),
+  fullDescription: z.string().trim().max(6000).optional().default(''),
   categoryId: z.number().int().positive().nullable().optional(),
   logoUrl: safeOptionalUrlSchema,
   coverImageUrl: safeOptionalUrlSchema,
@@ -118,10 +120,10 @@ export const appInputSchema = z.object({
   isPublished: z.boolean().default(true),
   isProjectOnly: z.boolean().default(false),
   platforms: z.array(z.string().trim().min(1).max(40)).default([]),
-  purposeUseCases: z.string().max(5000).optional().default(''),
-  technicalSpecs: z.string().max(5000).optional().default(''),
-  minimumRequirements: z.string().max(2000).optional().default(''),
-  upcomingFeatures: z.string().max(5000).optional().default(''),
+  purposeUseCases: z.string().max(1500).optional().default(''),
+  technicalSpecs: z.string().max(1500).optional().default(''),
+  minimumRequirements: z.string().max(1000).optional().default(''),
+  upcomingFeatures: z.string().max(1500).optional().default(''),
   privacyPolicyUrl: safeOptionalUrlSchema,
   termsUrl: safeOptionalUrlSchema,
   sortOrder: z.number().int().min(0).max(9999).default(0),
@@ -140,8 +142,19 @@ export const appInputSchema = z.object({
       z.object({
         platform: z.string().trim().min(1).max(60),
         label: z.string().trim().min(1).max(80),
-        downloadUrl: safeRequiredUrlSchema,
-        version: z.string().trim().max(40).optional().default(''),
+        downloadUrl: z
+          .string()
+          .trim()
+          .max(1024)
+          .refine((val) => val === '' || sanitizeSafeUrl(val) !== null, {
+            message: 'Enter a valid http://, https://, or relative URL',
+          })
+          .optional()
+          .default(''),
+        fileId: z.string().trim().max(128).optional().default(''),
+        fileName: z.string().trim().max(255).optional().default(''),
+        fileSize: z.number().int().min(0).optional().default(0),
+        version: z.string().trim().max(32).optional().default(''),
         isActive: z.boolean().optional().default(true),
       })
     )
@@ -152,7 +165,7 @@ export const appInputSchema = z.object({
       z.object({
         mediaType: z.enum(['screenshot', 'video']),
         mediaUrl: safeRequiredUrlSchema,
-        altText: z.string().trim().max(200).optional().default(''),
+        altText: z.string().trim().max(500).optional().default(''),
       })
     )
     .optional()
@@ -186,13 +199,13 @@ export const socialAccountSchema = z.object({
 export const blogPostSchema = z.object({
   title: z.string().trim().min(3).max(200),
   slug: z.string().trim().min(2).max(160),
-  excerpt: z.string().trim().min(10).max(500),
-  content: z.string().trim().min(20).max(50000),
+  excerpt: z.string().trim().min(3).max(1000),
+  content: z.string().trim().min(5).max(11000),
   coverImageUrl: safeOptionalUrlSchema,
   authorName: z.string().trim().min(2).max(100).default('Swapnil Biswas'),
   categoryId: z.number().int().positive().nullable().optional(),
   contentType: z.string().trim().min(2).max(80).default('Development Updates'),
-  tags: z.array(z.string().trim().min(1).max(40)).default([]),
+  tags: z.array(z.string().trim().min(1).max(64)).default([]),
   status: z.enum(['draft', 'published']),
   seoTitle: z.string().trim().max(160).optional().default(''),
   seoDescription: z.string().trim().max(320).optional().default(''),
@@ -204,12 +217,12 @@ export const profileUpdateSchema = z.object({
   avatarUrl: safeOptionalUrlSchema,
   professionalTitle: z.string().trim().min(2).max(160),
   shortIntro: z.string().trim().min(10).max(600),
-  bio: z.string().trim().min(20).max(10000),
-  location: z.string().trim().max(120).optional().default(''),
+  bio: z.string().trim().min(20).max(8000),
+  location: z.string().trim().max(160).optional().default(''),
   contactEmail: z.string().trim().email().max(200),
   whatsappUrl: safeOptionalUrlSchema,
-  interests: z.array(z.string().trim().min(1).max(80)).default([]),
-  futureGoals: z.string().trim().max(3000).optional().default(''),
+  interests: z.array(z.string().trim().min(1).max(160)).default([]),
+  futureGoals: z.string().trim().max(1000).optional().default(''),
 });
 
 export const skillSchema = z.object({
@@ -221,8 +234,8 @@ export const skillSchema = z.object({
 });
 
 export const experienceSchema = z.object({
-  title: z.string().trim().min(2).max(120),
-  organization: z.string().trim().min(2).max(120),
+  title: z.string().trim().min(2).max(160),
+  organization: z.string().trim().min(2).max(160),
   description: z.string().trim().min(5).max(2000),
   startDate: z.string().trim().min(2).max(40),
   endDate: z.string().trim().max(40).optional().default(''),
@@ -245,4 +258,21 @@ export const analyticsEventSchema = z.object({
   socialId: z.number().int().positive().nullable().optional(),
   referrer: z.string().trim().max(300).optional().default(''),
   deviceCategory: z.enum(['mobile', 'tablet', 'desktop']).optional().default('desktop'),
+});
+
+export const noticeSchema = z.object({
+  title: z.string().trim().min(2, 'Notice title is required').max(160),
+  message: z.string().trim().min(3, 'Notice message is required').max(1500),
+  type: z.enum(['notice', 'update', 'alert']).default('notice'),
+  linkUrl: safeOptionalUrlSchema,
+  linkLabel: z.string().trim().max(60).optional().default(''),
+  isActive: z.boolean().default(true),
+});
+
+export const appUpdateSchema = z.object({
+  version: z.string().trim().min(1, 'Version is required').max(40),
+  title: z.string().trim().min(2, 'Update title is required').max(160),
+  description: z.string().trim().min(3, 'Update description is required').max(2000),
+  releaseDate: z.string().trim().min(4).max(40),
+  publishBlogPost: z.boolean().optional().default(false),
 });

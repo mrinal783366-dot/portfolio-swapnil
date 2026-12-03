@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { Download, ExternalLink, Sparkles } from 'lucide-react';
-import { trackActionEvent } from './analytics-tracker';
 
 interface DownloadDestination {
   id: number;
@@ -35,16 +34,9 @@ export function DownloadButtons({
         idx === 0 ? (
           <a
             key={dl.id}
-            href={dl.downloadUrl}
+            href={`/api/downloads/${dl.id}`}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() =>
-              trackActionEvent({
-                eventName: 'download_click',
-                pagePath: `/apps/${appSlug}`,
-                appId,
-              })
-            }
             className="btn-3d-download flex w-full items-center justify-between gap-4 rounded-2xl px-6 py-4.5 text-base font-bold"
           >
             <span className="flex items-center gap-3.5 min-w-0">
@@ -74,16 +66,9 @@ export function DownloadButtons({
           {downloads.slice(1).map((dl) => (
             <a
               key={dl.id}
-              href={dl.downloadUrl}
+              href={`/api/downloads/${dl.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() =>
-                trackActionEvent({
-                  eventName: 'download_click',
-                  pagePath: `/apps/${appSlug}`,
-                  appId,
-                })
-              }
               className="btn-3d-blue flex items-center justify-between gap-3 rounded-xl px-5 py-3.5 text-sm font-bold"
             >
               <span className="flex items-center gap-2.5 min-w-0">

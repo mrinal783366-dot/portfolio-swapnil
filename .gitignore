@@ -1,5 +1,9 @@
 node_modules/
 .next/
+.next_verify/
+.next_verify2/
+.next_final/
+.next_prebuild_*/
 coverage/
 .DS_Store
 *.log

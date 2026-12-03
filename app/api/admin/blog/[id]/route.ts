@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { blogPosts } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsDeleteByNumericId,
+  cmsFindOne,
+  cmsUpdateByNumericId,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { blogPostSchema, slugify } from '@/lib/validation';
 
@@ -18,16 +21,16 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid post ID' }, { status: 400 });
   }
 
-  const [post] = await db
-    .select()
-    .from(blogPosts)
-    .where(eq(blogPosts.id, postId))
-    .limit(1);
-
-  if (!post) {
-    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  try {
+    const post = await cmsFindOne(APPWRITE_COLLECTIONS.blogPosts, 'id', postId);
+    if (!post) {
+      return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+    }
+    return NextResponse.json({ post });
+  } catch (err) {
+    console.error('Load blog post failed:', err);
+    return NextResponse.json({ error: 'Failed to load post' }, { status: 500 });
   }
-  return NextResponse.json({ post });
 }
 
 export async function PATCH(
@@ -45,16 +48,19 @@ export async function PATCH(
 
   try {
     const body = await req.json();
+
     if (body._quickStatus && ['draft', 'published'].includes(body.status)) {
-      const [quickUpdated] = await db
-        .update(blogPosts)
-        .set({
+      const quickUpdated = await cmsUpdateByNumericId(
+        APPWRITE_COLLECTIONS.blogPosts,
+        postId,
+        {
           status: body.status,
-          publishedAt: body.status === 'published' ? new Date() : null,
-          updatedAt: new Date(),
-        })
-        .where(eq(blogPosts.id, postId))
-        .returning();
+          publishedAt: body.status === 'published' ? new Date().toISOString() : null,
+        }
+      );
+      if (!quickUpdated) {
+        return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+      }
       return NextResponse.json({ ok: true, post: quickUpdated });
     }
 
@@ -70,20 +76,16 @@ export async function PATCH(
       );
     }
 
-    const [existing] = await db
-      .select()
-      .from(blogPosts)
-      .where(eq(blogPosts.id, postId))
-      .limit(1);
-
+    const existing = await cmsFindOne(APPWRITE_COLLECTIONS.blogPosts, 'id', postId);
     if (!existing) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
 
     const d = parsed.data;
-    const [updated] = await db
-      .update(blogPosts)
-      .set({
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.blogPosts,
+      postId,
+      {
         title: d.title,
         slug: d.slug,
         excerpt: d.excerpt,
@@ -96,14 +98,14 @@ export async function PATCH(
         status: d.status,
         publishedAt:
           d.status === 'published'
-            ? existing.publishedAt ?? new Date()
-            : existing.publishedAt,
+            ? existing.publishedAt
+              ? new Date(existing.publishedAt).toISOString()
+              : new Date().toISOString()
+            : null,
         seoTitle: d.seoTitle ?? '',
         seoDescription: d.seoDescription ?? '',
-        updatedAt: new Date(),
-      })
-      .where(eq(blogPosts.id, postId))
-      .returning();
+      }
+    );
 
     await recordAuditLog({
       actorUid: gate.auth.uid,
@@ -111,7 +113,7 @@ export async function PATCH(
       action: 'UPDATE_POST',
       entityType: 'blog_post',
       entityId: postId,
-      details: `Updated post "${updated.title}"`,
+      details: `Updated post "${updated?.title ?? postId}"`,
     });
 
     return NextResponse.json({ ok: true, post: updated });
@@ -135,13 +137,11 @@ export async function DELETE(
   }
 
   try {
-    const [deleted] = await db
-      .delete(blogPosts)
-      .where(eq(blogPosts.id, postId))
-      .returning();
+    const deleted = await cmsFindOne(APPWRITE_COLLECTIONS.blogPosts, 'id', postId);
     if (!deleted) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.blogPosts, postId);
 
     await recordAuditLog({
       actorUid: gate.auth.uid,

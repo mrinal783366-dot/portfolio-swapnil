@@ -1,32 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { newsletterSubscribers } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsListAll,
+  cmsUpdateByNumericId,
+  query,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { isEmailProviderConfigured, sendTransactionalEmail } from '@/lib/email';
+
+const timeOf = (value: unknown) => {
+  const time = value ? new Date(value as string | Date).getTime() : 0;
+  return Number.isNaN(time) ? 0 : time;
+};
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
   if (!gate.ok) return gate.response;
 
   try {
-    const rows = await db
-      .select({
-        id: newsletterSubscribers.id,
-        email: newsletterSubscribers.email,
-        name: newsletterSubscribers.name,
-        status: newsletterSubscribers.status,
-        subscribedAt: newsletterSubscribers.subscribedAt,
-        unsubscribedAt: newsletterSubscribers.unsubscribedAt,
-      })
-      .from(newsletterSubscribers)
-      .orderBy(desc(newsletterSubscribers.subscribedAt));
+    const all = await cmsListAll(APPWRITE_COLLECTIONS.newsletterSubscribers);
+    const rows = all
+      .sort((a, b) => timeOf(b.subscribedAt) - timeOf(a.subscribedAt))
+      .map((r) => ({
+        id: r.id,
+        email: r.email,
+        name: r.name,
+        status: r.status,
+        subscribedAt: r.subscribedAt,
+        unsubscribedAt: r.unsubscribedAt,
+      }));
 
     if (req.nextUrl.searchParams.get('format') === 'csv') {
       const header = 'email,name,status,subscribed_at';
       const lines = rows.map(
         (r) =>
-          `"${r.email.replace(/"/g, '""')}","${(r.name ?? '').replace(/"/g, '""')}","${r.status}","${r.subscribedAt.toISOString()}"`
+          `"${String(r.email).replace(/"/g, '""')}","${String(r.name ?? '').replace(
+            /"/g,
+            '""'
+          )}","${r.status}","${new Date(r.subscribedAt).toISOString()}"`
       );
       return new NextResponse([header, ...lines].join('\n'), {
         headers: {
@@ -58,14 +69,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid subscriber update' }, { status: 400 });
     }
 
-    const [updated] = await db
-      .update(newsletterSubscribers)
-      .set({
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.newsletterSubscribers,
+      id,
+      {
         status,
-        unsubscribedAt: status === 'unsubscribed' ? new Date() : null,
-      })
-      .where(eq(newsletterSubscribers.id, id))
-      .returning();
+        unsubscribedAt: status === 'unsubscribed' ? new Date().toISOString() : null,
+      }
+    );
 
     return NextResponse.json({ ok: true, subscriber: updated });
   } catch (err) {
@@ -99,10 +110,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const activeSubs = await db
-      .select({ email: newsletterSubscribers.email })
-      .from(newsletterSubscribers)
-      .where(eq(newsletterSubscribers.status, 'active'));
+    const activeSubs = await cmsListAll(APPWRITE_COLLECTIONS.newsletterSubscribers, [
+      query.equal('status', 'active'),
+    ]);
 
     if (activeSubs.length === 0) {
       return NextResponse.json(

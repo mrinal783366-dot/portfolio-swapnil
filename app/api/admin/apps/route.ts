@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, desc } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
 import {
-  appChangelogs,
-  appDownloads,
-  appFeatures,
-  appMedia,
-  apps,
-  categories,
-} from '@/src/db/schema.ts';
+  APPWRITE_COLLECTIONS,
+  cmsCreateManyWithNumericIds,
+  cmsCreateWithNumericId,
+  cmsListAll,
+  type CmsRow,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { appInputSchema, slugify } from '@/lib/validation';
+
+const bySort = (a: CmsRow, b: CmsRow) =>
+  (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
@@ -19,23 +19,34 @@ export async function GET(req: NextRequest) {
   try {
     const [allApps, allCategories, allDownloads, allFeatures, allMedia, allChangelogs] =
       await Promise.all([
-        db.select().from(apps).orderBy(asc(apps.sortOrder), desc(apps.createdAt)),
-        db.select().from(categories).orderBy(asc(categories.sortOrder)),
-        db.select().from(appDownloads).orderBy(asc(appDownloads.sortOrder)),
-        db.select().from(appFeatures).orderBy(asc(appFeatures.sortOrder)),
-        db.select().from(appMedia).orderBy(asc(appMedia.sortOrder)),
-        db.select().from(appChangelogs).orderBy(desc(appChangelogs.releaseDate)),
+        cmsListAll(APPWRITE_COLLECTIONS.apps),
+        cmsListAll(APPWRITE_COLLECTIONS.categories),
+        cmsListAll(APPWRITE_COLLECTIONS.appDownloads),
+        cmsListAll(APPWRITE_COLLECTIONS.appFeatures),
+        cmsListAll(APPWRITE_COLLECTIONS.appMedia),
+        cmsListAll(APPWRITE_COLLECTIONS.appChangelogs),
       ]);
 
     return NextResponse.json({
-      apps: allApps.map((app) => ({
-        ...app,
-        downloads: allDownloads.filter((d) => d.appId === app.id),
-        features: allFeatures.filter((f) => f.appId === app.id),
-        media: allMedia.filter((m) => m.appId === app.id),
-        changelogs: allChangelogs.filter((c) => c.appId === app.id),
-      })),
-      categories: allCategories,
+      apps: allApps
+        .sort(
+          (a, b) =>
+            bySort(a, b) ||
+            String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))
+        )
+        .map((app) => ({
+          ...app,
+          platforms: Array.isArray(app.platforms) ? app.platforms : [],
+          downloads: allDownloads.filter((d) => d.appId === app.id).sort(bySort),
+          features: allFeatures.filter((f) => f.appId === app.id).sort(bySort),
+          media: allMedia.filter((m) => m.appId === app.id).sort(bySort),
+          changelogs: allChangelogs
+            .filter((c) => c.appId === app.id)
+            .sort((a, b) =>
+              String(b.releaseDate).localeCompare(String(a.releaseDate))
+            ),
+        })),
+      categories: allCategories.sort(bySort),
     });
   } catch (err) {
     console.error('Admin apps fetch failed:', err);
@@ -49,9 +60,22 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const baseSlug = body.slug ? slugify(body.slug) : slugify(body.name ?? '');
+    const existingApps = await cmsListAll(APPWRITE_COLLECTIONS.apps);
+    const existingSlugs = new Set(existingApps.map((a) => String(a.slug)));
+    let uniqueSlug = baseSlug;
+    let counter = 2;
+    while (existingSlugs.has(uniqueSlug)) {
+      uniqueSlug = `${baseSlug}-${counter}`;
+      counter += 1;
+    }
+
     const normalizedBody = {
       ...body,
-      slug: body.slug ? slugify(body.slug) : slugify(body.name ?? ''),
+      slug: uniqueSlug,
+      fullDescription:
+        String(body.fullDescription ?? '').trim() ||
+        String(body.shortDescription ?? '').trim(),
     };
     const parsed = appInputSchema.safeParse(normalizedBody);
     if (!parsed.success) {
@@ -62,36 +86,34 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    const [created] = await db
-      .insert(apps)
-      .values({
-        name: data.name,
-        slug: data.slug,
-        shortDescription: data.shortDescription,
-        fullDescription: data.fullDescription,
-        categoryId: data.categoryId ?? null,
-        logoUrl: data.logoUrl ?? '',
-        coverImageUrl: data.coverImageUrl ?? '',
-        version: data.version,
-        releaseDate: data.releaseDate ?? '',
-        updatedReleaseDate: data.updatedReleaseDate ?? '',
-        status: data.status,
-        featured: data.featured,
-        isPublished: data.isPublished,
-        isProjectOnly: data.isProjectOnly,
-        platforms: data.platforms,
-        purposeUseCases: data.purposeUseCases ?? '',
-        technicalSpecs: data.technicalSpecs ?? '',
-        minimumRequirements: data.minimumRequirements ?? '',
-        upcomingFeatures: data.upcomingFeatures ?? '',
-        privacyPolicyUrl: data.privacyPolicyUrl || '/privacy',
-        termsUrl: data.termsUrl || '/terms',
-        sortOrder: data.sortOrder,
-      })
-      .returning();
+    const created = await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.apps, {
+      name: data.name,
+      slug: data.slug,
+      shortDescription: data.shortDescription,
+      fullDescription: data.fullDescription || data.shortDescription,
+      categoryId: data.categoryId ?? null,
+      logoUrl: data.logoUrl || data.coverImageUrl || '',
+      coverImageUrl: data.coverImageUrl || data.logoUrl || '',
+      version: data.version,
+      releaseDate: data.releaseDate ?? '',
+      updatedReleaseDate: data.updatedReleaseDate ?? '',
+      status: data.status,
+      featured: data.featured,
+      isPublished: data.isPublished,
+      isProjectOnly: data.isProjectOnly,
+      platforms: data.platforms,
+      purposeUseCases: data.purposeUseCases ?? '',
+      technicalSpecs: data.technicalSpecs ?? '',
+      minimumRequirements: data.minimumRequirements ?? '',
+      upcomingFeatures: data.upcomingFeatures ?? '',
+      privacyPolicyUrl: data.privacyPolicyUrl || '/privacy',
+      termsUrl: data.termsUrl || '/terms',
+      sortOrder: data.sortOrder,
+    });
 
-    if (data.features.length > 0) {
-      await db.insert(appFeatures).values(
+    await Promise.all([
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appFeatures,
         data.features.map((f, idx) => ({
           appId: created.id,
           title: f.title,
@@ -99,25 +121,26 @@ export async function POST(req: NextRequest) {
           icon: f.icon ?? 'Layers',
           sortOrder: idx,
         }))
-      );
-    }
-
-    if (data.downloads.length > 0) {
-      await db.insert(appDownloads).values(
-        data.downloads.map((d, idx) => ({
-          appId: created.id,
-          platform: d.platform,
-          label: d.label,
-          downloadUrl: d.downloadUrl,
-          version: d.version ?? data.version,
-          isActive: d.isActive ?? true,
-          sortOrder: idx,
-        }))
-      );
-    }
-
-    if (data.media.length > 0) {
-      await db.insert(appMedia).values(
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appDownloads,
+        data.downloads
+          .filter((d) => d.downloadUrl.trim().length > 0)
+          .map((d, idx) => ({
+            appId: created.id,
+            platform: d.platform,
+            label: d.label,
+            downloadUrl: d.downloadUrl,
+            fileId: d.fileId ?? '',
+            fileName: d.fileName ?? '',
+            fileSize: d.fileSize ?? 0,
+            version: d.version ?? data.version,
+            isActive: d.isActive ?? true,
+            sortOrder: idx,
+          }))
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appMedia,
         data.media.map((m, idx) => ({
           appId: created.id,
           mediaType: m.mediaType,
@@ -125,11 +148,9 @@ export async function POST(req: NextRequest) {
           altText: m.altText ?? '',
           sortOrder: idx,
         }))
-      );
-    }
-
-    if (data.changelogs.length > 0) {
-      await db.insert(appChangelogs).values(
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appChangelogs,
         data.changelogs.map((c) => ({
           appId: created.id,
           version: c.version,
@@ -137,8 +158,8 @@ export async function POST(req: NextRequest) {
           description: c.description,
           releaseDate: c.releaseDate,
         }))
-      );
-    }
+      ),
+    ]);
 
     await recordAuditLog({
       actorUid: gate.auth.uid,
@@ -146,14 +167,14 @@ export async function POST(req: NextRequest) {
       action: 'CREATE_APP',
       entityType: 'app',
       entityId: created.id,
-      details: `Created app ${created.name} (${created.slug})`,
+      details: `Created app ${created.name} (${created.status})`,
     });
 
     return NextResponse.json({ ok: true, app: created }, { status: 201 });
   } catch (err) {
     console.error('Create app failed:', err);
     return NextResponse.json(
-      { error: 'Failed to create application. Ensure the slug is unique.' },
+      { error: 'Failed to create application.' },
       { status: 500 }
     );
   }

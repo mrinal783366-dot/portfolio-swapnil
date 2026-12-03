@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { socialAccounts } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsDeleteByNumericId,
+  cmsFindOne,
+  cmsUpdateByNumericId,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { socialAccountSchema } from '@/lib/validation';
 
@@ -21,16 +24,18 @@ export async function PATCH(
   try {
     const body = await req.json();
     if (body._quickPatch) {
-      const [updatedQuick] = await db
-        .update(socialAccounts)
-        .set({
+      const updatedQuick = await cmsUpdateByNumericId(
+        APPWRITE_COLLECTIONS.socialAccounts,
+        socialId,
+        {
           ...(typeof body.isActive === 'boolean' ? { isActive: body.isActive } : {}),
           ...(typeof body.featured === 'boolean' ? { featured: body.featured } : {}),
           ...(typeof body.sortOrder === 'number' ? { sortOrder: body.sortOrder } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(socialAccounts.id, socialId))
-        .returning();
+        }
+      );
+      if (!updatedQuick) {
+        return NextResponse.json({ error: 'Social account not found' }, { status: 404 });
+      }
       return NextResponse.json({ ok: true, social: updatedQuick });
     }
 
@@ -42,11 +47,11 @@ export async function PATCH(
       );
     }
 
-    const [updated] = await db
-      .update(socialAccounts)
-      .set({ ...parsed.data, updatedAt: new Date() })
-      .where(eq(socialAccounts.id, socialId))
-      .returning();
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.socialAccounts,
+      socialId,
+      parsed.data
+    );
 
     if (!updated) {
       return NextResponse.json({ error: 'Social account not found' }, { status: 404 });
@@ -82,14 +87,16 @@ export async function DELETE(
   }
 
   try {
-    const [deleted] = await db
-      .delete(socialAccounts)
-      .where(eq(socialAccounts.id, socialId))
-      .returning();
-
+    const deleted = await cmsFindOne(
+      APPWRITE_COLLECTIONS.socialAccounts,
+      'id',
+      socialId
+    );
     if (!deleted) {
       return NextResponse.json({ error: 'Social account not found' }, { status: 404 });
     }
+
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.socialAccounts, socialId);
 
     await recordAuditLog({
       actorUid: gate.auth.uid,

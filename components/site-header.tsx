@@ -196,17 +196,15 @@ export function SiteHeader({ siteName, announcementBanner }: SiteHeaderProps) {
             >
               Contact
             </Link>
-            <Link
-              href={sessionUser?.role === 'admin' ? '/admin' : '/login'}
-              onClick={() => setMobileOpen(false)}
-              className="btn-3d-blue mt-2 rounded-xl px-3 py-2.5 text-center text-sm font-bold"
-            >
-              {sessionUser?.role === 'admin'
-                ? 'Admin Dashboard'
-                : sessionUser
-                ? 'Account'
-                : 'Sign In'}
-            </Link>
+            {sessionUser?.role === 'admin' ? (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="btn-3d-blue mt-2 rounded-xl px-3 py-2.5 text-center text-sm font-bold"
+              >
+                Admin Dashboard
+              </Link>
+            ) : null}
           </nav>
         ) : null}
       </header>

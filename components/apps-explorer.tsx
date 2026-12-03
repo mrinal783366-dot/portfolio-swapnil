@@ -25,6 +25,14 @@ interface AppsExplorerProps {
   subheading: string;
 }
 
+const STATUS_TABS = [
+  { value: 'all', label: 'All Apps' },
+  { value: 'Released', label: 'Released' },
+  { value: 'In Development', label: 'Under Development' },
+  { value: 'Coming Soon', label: 'Upcoming' },
+  { value: 'Beta', label: 'Beta' },
+];
+
 export function AppsExplorer({
   apps,
   categories,
@@ -33,6 +41,7 @@ export function AppsExplorer({
 }: AppsExplorerProps) {
   const [query, setQuery] = useState('');
   const [categorySlug, setCategorySlug] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [platform, setPlatform] = useState('all');
   const [sort, setSort] = useState<'featured' | 'latest' | 'popular'>('featured');
 
@@ -44,20 +53,21 @@ export function AppsExplorer({
     return Array.from(set).sort();
   }, [apps]);
 
-  const filtered = useMemo(
-    () =>
-      filterAndSortApps(apps, {
-        query,
-        categorySlug,
-        platform,
-        sort,
-      }),
-    [apps, query, categorySlug, platform, sort]
-  );
+  const filtered = useMemo(() => {
+    const base = filterAndSortApps(apps, {
+      query,
+      categorySlug,
+      platform,
+      sort,
+    });
+    if (statusFilter === 'all') return base;
+    return base.filter((a) => a.status === statusFilter);
+  }, [apps, query, categorySlug, statusFilter, platform, sort]);
 
   const resetFilters = () => {
     setQuery('');
     setCategorySlug('all');
+    setStatusFilter('all');
     setPlatform('all');
     setSort('featured');
   };
@@ -118,7 +128,29 @@ export function AppsExplorer({
           </div>
         </div>
 
-        {/* Category 3D Light Blue Segmented Toggle Buttons */}
+        {/* Status Filter Tabs */}
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setStatusFilter(tab.value)}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
+                statusFilter === tab.value
+                  ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#0284C7] dark:text-[#7DD3FC]'
+                  : 'border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] text-[#475569] dark:text-[#9CA3AF] hover:border-[#38BDF8]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Category Segmented Toggle Buttons */}
         <div
           role="group"
           aria-label="Filter by category"
@@ -170,18 +202,24 @@ export function AppsExplorer({
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] p-12 text-center space-y-4">
           <p className="text-base font-medium text-[#0F172A] dark:text-[#F1F5F9]">
-            No applications match your current filters.
+            {apps.length === 0
+              ? 'No applications have been added yet.'
+              : 'No applications match your current filters.'}
           </p>
           <p className="text-sm text-[#475569] dark:text-[#9CA3AF]">
-            Try clearing your search query or switching back to all categories.
+            {apps.length === 0
+              ? 'Add and publish applications from the Admin Panel to display them here.'
+              : 'Try clearing your search query or switching back to all categories.'}
           </p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="btn-3d-blue inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold cursor-pointer"
-          >
-            Reset Filters
-          </button>
+          {apps.length > 0 ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="btn-3d-blue inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, count, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { reviews, reviewVotes } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsDeleteByNumericId,
+  cmsFindOne,
+  cmsListAll,
+  cmsUpdateByNumericId,
+  query,
+} from '@/src/db/cms-store';
 import { requireAuth } from '@/lib/auth-server';
 
 export async function POST(
@@ -18,49 +24,39 @@ export async function POST(
   }
 
   try {
-    const [existingReview] = await db
-      .select()
-      .from(reviews)
-      .where(eq(reviews.id, reviewId))
-      .limit(1);
-
+    const existingReview = await cmsFindOne(
+      APPWRITE_COLLECTIONS.reviews,
+      'id',
+      reviewId
+    );
     if (!existingReview) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
 
-    const [existingVote] = await db
-      .select()
-      .from(reviewVotes)
-      .where(
-        and(
-          eq(reviewVotes.reviewId, reviewId),
-          eq(reviewVotes.userId, gate.auth.userId)
-        )
-      )
-      .limit(1);
+    const votes = await cmsListAll('review_votes', [
+      query.equal('reviewId', reviewId),
+    ]);
+    const existingVote = votes.find((v) => v.userId === gate.auth.userId);
 
     let voted = false;
     if (existingVote) {
-      await db.delete(reviewVotes).where(eq(reviewVotes.id, existingVote.id));
+      await cmsDeleteByNumericId('review_votes', Number(existingVote.id));
       voted = false;
     } else {
-      await db.insert(reviewVotes).values({
+      await cmsCreateWithNumericId('review_votes', {
         reviewId,
         userId: gate.auth.userId,
       });
       voted = true;
     }
 
-    const [{ total }] = await db
-      .select({ total: count() })
-      .from(reviewVotes)
-      .where(eq(reviewVotes.reviewId, reviewId));
-
-    const helpfulCount = Number(total);
-    await db
-      .update(reviews)
-      .set({ helpfulCount })
-      .where(eq(reviews.id, reviewId));
+    const updatedVotes = await cmsListAll('review_votes', [
+      query.equal('reviewId', reviewId),
+    ]);
+    const helpfulCount = updatedVotes.length;
+    await cmsUpdateByNumericId(APPWRITE_COLLECTIONS.reviews, reviewId, {
+      helpfulCount,
+    });
 
     return NextResponse.json({ ok: true, voted, helpfulCount });
   } catch (err) {

@@ -1,8 +1,14 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { adminAuth } from './firebase-admin';
-import { db } from '../src/db/index.ts';
-import { auditLogs, userRoles, users } from '../src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  getAppwriteConfig,
+  isAppwriteConfigured,
+} from './appwrite/server';
+import {
+  cmsCreateWithNumericId,
+  cmsFindOne,
+} from '@/src/db/cms-store';
 import { isAdminEmailAllowed } from './portfolio-logic';
 
 export interface VerifiedAuthContext {
@@ -14,95 +20,116 @@ export interface VerifiedAuthContext {
   role: 'admin' | 'user';
 }
 
-export async function getOrSyncUser(params: {
+export const ADMIN_COOKIE_NAME = 'portfolio_admin_session';
+const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+interface AdminTokenPayload {
   uid: string;
   email: string;
-  displayName?: string;
-  avatarUrl?: string;
-}): Promise<VerifiedAuthContext> {
-  const email = params.email.trim().toLowerCase();
-  const displayName = (params.displayName ?? email.split('@')[0] ?? 'Member').slice(0, 120);
-  const avatarUrl = (params.avatarUrl ?? '').slice(0, 500);
+  displayName: string;
+  avatarUrl: string;
+  role: 'admin';
+  exp: number;
+}
 
-  const [upserted] = await db
-    .insert(users)
-    .values({
-      uid: params.uid,
-      email,
-      displayName,
-      avatarUrl,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: users.uid,
-      set: {
-        email,
-        displayName,
-        avatarUrl,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
+function sessionSecret(): string {
+  return (
+    process.env.ADMIN_SESSION_SECRET ||
+    process.env.APPWRITE_SERVICE_PASSWORD ||
+    'portfolio-local-admin-session-secret'
+  );
+}
 
-  const existingRoles = await db
-    .select()
-    .from(userRoles)
-    .where(eq(userRoles.userId, upserted.id))
-    .limit(1);
+function base64UrlEncode(value: string | Buffer): string {
+  return Buffer.from(value)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
 
-  const envAllowsAdmin = isAdminEmailAllowed(email, process.env.ADMIN_EMAIL);
-  let role: 'admin' | 'user' = 'user';
+function base64UrlDecode(value: string): string {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(padded, 'base64').toString('utf8');
+}
 
-  if (existingRoles.length === 0) {
-    role = envAllowsAdmin ? 'admin' : 'user';
-    await db
-      .insert(userRoles)
-      .values({ userId: upserted.id, role })
-      .onConflictDoNothing();
-  } else {
-    role = existingRoles[0].role === 'admin' || envAllowsAdmin ? 'admin' : 'user';
-    if (envAllowsAdmin && existingRoles[0].role !== 'admin') {
-      await db
-        .update(userRoles)
-        .set({ role: 'admin' })
-        .where(eq(userRoles.userId, upserted.id));
-    }
+function signPayload(payload: string): string {
+  return base64UrlEncode(
+    crypto.createHmac('sha256', sessionSecret()).update(payload).digest()
+  );
+}
+
+export function createAdminToken(
+  user: Omit<AdminTokenPayload, 'exp'>
+): { token: string; expiresAt: number } {
+  const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
+  const payload: AdminTokenPayload = { ...user, role: 'admin', exp };
+  const encoded = base64UrlEncode(JSON.stringify(payload));
+  return { token: `${encoded}.${signPayload(encoded)}`, expiresAt: exp };
+}
+
+export function verifyAdminToken(token: string | null | undefined): VerifiedAuthContext | null {
+  if (!token) return null;
+  const [encoded, signature] = token.split('.');
+  if (!encoded || !signature) return null;
+
+  const expected = signPayload(encoded);
+  const provided = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (
+    provided.length !== expectedBuffer.length ||
+    !crypto.timingSafeEqual(provided, expectedBuffer)
+  ) {
+    return null;
   }
 
+  try {
+    const payload = JSON.parse(base64UrlDecode(encoded)) as AdminTokenPayload;
+    if (
+      !payload?.uid ||
+      !payload?.email ||
+      payload.role !== 'admin' ||
+      !Number.isFinite(payload.exp) ||
+      payload.exp <= Math.floor(Date.now() / 1000)
+    ) {
+      return null;
+    }
+
+    return {
+      userId: 0,
+      uid: payload.uid,
+      email: payload.email,
+      displayName: payload.displayName || payload.email.split('@')[0],
+      avatarUrl: payload.avatarUrl || '',
+      role: 'admin',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function adminCookieOptions(maxAge = TOKEN_TTL_SECONDS) {
   return {
-    userId: upserted.id,
-    uid: upserted.uid,
-    email: upserted.email,
-    displayName: upserted.displayName ?? displayName,
-    avatarUrl: upserted.avatarUrl ?? avatarUrl,
-    role,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge,
   };
+}
+
+export function getTokenFromRequest(req: NextRequest): string | null {
+  const authHeader = req.headers.get('authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    return authHeader.slice('Bearer '.length).trim() || null;
+  }
+  return req.cookies.get(ADMIN_COOKIE_NAME)?.value ?? null;
 }
 
 export async function verifyRequestAuth(
   req: NextRequest
 ): Promise<VerifiedAuthContext | null> {
-  const authHeader = req.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) return null;
-
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    if (!decoded.email) return null;
-    return await getOrSyncUser({
-      uid: decoded.uid,
-      email: decoded.email,
-      displayName: decoded.name ?? decoded.email.split('@')[0],
-      avatarUrl: decoded.picture ?? '',
-    });
-  } catch (err) {
-    console.error('Token verification failed:', err);
-    return null;
-  }
+  return verifyAdminToken(getTokenFromRequest(req));
 }
 
 export async function requireAuth(
@@ -152,6 +179,203 @@ export async function requireAdmin(
   return { ok: true, auth: ctx };
 }
 
+export interface AppwriteIdentity {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+  labels: string[];
+}
+
+/**
+ * Verify an administrator against Appwrite Auth without keeping a session
+ * around. The temporary session is created only to check the password and is
+ * deleted immediately afterwards.
+ */
+export async function verifyAppwriteAdmin(
+  email: string,
+  password: string
+): Promise<{ ok: true; identity: AppwriteIdentity } | { ok: false; error: string }> {
+  const { endpoint, projectId } = getAppwriteConfig();
+  if (!endpoint || !projectId) {
+    return {
+      ok: false,
+      error: 'Appwrite is not configured on the server.',
+    };
+  }
+
+  const login = await fetch(`${endpoint}/account/sessions/email`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Appwrite-Project': projectId,
+      'X-Appwrite-Response-Format': '1.7.0',
+    },
+    body: JSON.stringify({ email, password }),
+    cache: 'no-store',
+  });
+
+  if (!login.ok) {
+    return { ok: false, error: 'Invalid email address or password.' };
+  }
+
+  const cookies =
+    typeof login.headers.getSetCookie === 'function'
+      ? login.headers.getSetCookie()
+      : [login.headers.get('set-cookie') ?? ''];
+  const sessionCookie = cookies
+    .map((value) => value.split(';')[0]?.trim() ?? '')
+    .find((value) => value.startsWith('a_session_'));
+
+  if (!sessionCookie) {
+    return { ok: false, error: 'Appwrite did not return a valid session.' };
+  }
+
+  try {
+    const accountRes = await fetch(`${endpoint}/account`, {
+      headers: {
+        'X-Appwrite-Project': projectId,
+        'X-Appwrite-Response-Format': '1.7.0',
+        Cookie: sessionCookie,
+      },
+      cache: 'no-store',
+    });
+
+    if (!accountRes.ok) {
+      return { ok: false, error: 'Unable to verify the administrator account.' };
+    }
+
+    const account = (await accountRes.json()) as {
+      $id: string;
+      email: string;
+      name: string;
+      prefs?: { avatarUrl?: string };
+      labels?: string[];
+    };
+
+    const labels = Array.isArray(account.labels) ? account.labels : [];
+    const envAllows = isAdminEmailAllowed(
+      account.email,
+      process.env.ADMIN_EMAILS ?? process.env.ADMIN_EMAIL
+    );
+
+    if (!labels.includes('admin') && !envAllows) {
+      return {
+        ok: false,
+        error: 'This account does not have administrator access.',
+      };
+    }
+
+    return {
+      ok: true,
+      identity: {
+        id: account.$id,
+        email: account.email,
+        name: account.name || account.email.split('@')[0],
+        avatarUrl: account.prefs?.avatarUrl ?? '',
+        labels,
+      },
+    };
+  } finally {
+    // Never keep an admin Appwrite session alive after password verification.
+    await fetch(`${endpoint}/account/sessions/current`, {
+      method: 'DELETE',
+      headers: {
+        'X-Appwrite-Project': projectId,
+        'X-Appwrite-Response-Format': '1.7.0',
+        Cookie: sessionCookie,
+      },
+      cache: 'no-store',
+    }).catch(() => undefined);
+  }
+}
+
+export function verifyAdminPasswordHash(password: string, stored: string): boolean {
+  const [salt, hash] = stored.split(':');
+  if (!salt || !hash) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 32).toString('hex');
+    const a = Buffer.from(derived, 'hex');
+    const b = Buffer.from(hash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+export function hashAdminPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 32).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+export async function verifyLocalAdmin(
+  email: string,
+  password: string
+): Promise<{ ok: true; identity: AppwriteIdentity } | { ok: false; error: string }> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const profile = await cmsFindOne(APPWRITE_COLLECTIONS.profiles, 'isPrimary', true);
+  const configuredEmails =
+    process.env.ADMIN_EMAILS ??
+    process.env.ADMIN_EMAIL ??
+    (typeof profile?.contactEmail === 'string' && profile.contactEmail
+      ? profile.contactEmail
+      : 'swapnilbiswas282@gmail.com');
+
+  const allowedEmails = configuredEmails
+    .split(',')
+    .map((e: string) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!allowedEmails.includes(normalizedEmail) && !isAdminEmailAllowed(normalizedEmail, configuredEmails)) {
+    return { ok: false, error: 'Invalid email address or password.' };
+  }
+
+  const storedHashSetting = await cmsFindOne(
+    APPWRITE_COLLECTIONS.websiteSettings,
+    'settingKey',
+    'admin_password_hash'
+  );
+  const storedHash =
+    typeof storedHashSetting?.settingValue === 'string'
+      ? storedHashSetting.settingValue
+      : '';
+
+  if (storedHash) {
+    if (!verifyAdminPasswordHash(password, storedHash)) {
+      return { ok: false, error: 'Invalid email address or password.' };
+    }
+  } else {
+    const expectedPassword = (process.env.ADMIN_PASSWORD ?? '').trim();
+    if (!expectedPassword) {
+      return {
+        ok: false,
+        error:
+          'Local admin password is not configured. Set ADMIN_PASSWORD in .env.local.',
+      };
+    }
+    const providedBuf = Buffer.from(password);
+    const expectedBuf = Buffer.from(expectedPassword);
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      return { ok: false, error: 'Invalid email address or password.' };
+    }
+  }
+
+  return {
+    ok: true,
+    identity: {
+      id: 'local-admin-1',
+      email: normalizedEmail,
+      name: String(profile?.displayName ?? 'Swapnil Biswas'),
+      avatarUrl: String(profile?.avatarUrl ?? ''),
+      labels: ['admin'],
+    },
+  };
+}
+
 export async function recordAuditLog(params: {
   actorUid: string;
   actorEmail: string;
@@ -161,15 +385,17 @@ export async function recordAuditLog(params: {
   details?: string;
 }) {
   try {
-    await db.insert(auditLogs).values({
-      actorUid: params.actorUid,
-      actorEmail: params.actorEmail,
-      action: params.action,
-      entityType: params.entityType,
-      entityId: String(params.entityId ?? ''),
-      details: (params.details ?? '').slice(0, 1000),
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.auditLogs, {
+      actorUid: params.actorUid.slice(0, 128),
+      actorEmail: params.actorEmail.slice(0, 255),
+      action: params.action.slice(0, 160),
+      entityType: params.entityType.slice(0, 64),
+      entityId: String(params.entityId ?? '').slice(0, 128),
+      details: (params.details ?? '').slice(0, 2000),
     });
   } catch (err) {
     console.error('Audit log insert failed:', err);
   }
 }
+
+export { isAppwriteConfigured };

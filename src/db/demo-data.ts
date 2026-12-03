@@ -1,11 +1,10 @@
 /**
- * Read-only demo data for deployments that have no PostgreSQL configured.
+ * Read-only demo data used only before Appwrite is configured.
  *
- * The content below is generated verbatim from `src/db/seed.ts` (see
- * `demo-data.json`), so the public site renders the same portfolio content it
- * would show after a fresh database seed. As soon as `SQL_HOST` is present the
- * application switches back to live database queries; nothing here is written
- * to, and admin/write endpoints still require a real database.
+ * The content below mirrors `src/db/seed.ts` (see `demo-data.json`). As soon as
+ * the Appwrite environment variables are present the public site reads live
+ * documents from Appwrite; nothing here is ever written to, and admin/write
+ * endpoints require the Appwrite service credentials.
  */
 import raw from './demo-data.json';
 import { calculateRatingSummary } from '../../lib/portfolio-logic';
@@ -39,9 +38,15 @@ const rowsOf = (name: string): any[] => tables[name] ?? [];
 const bySort = (a: any, b: any) =>
   (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
 
-/** True when no database connection is configured. */
+/** True only when Appwrite is not configured (or demo mode is forced). */
 export function isDemoMode(): boolean {
-  return !process.env.SQL_HOST || process.env.DEMO_MODE === '1';
+  if (process.env.DEMO_MODE === '1') return true;
+  return !(
+    process.env.APPWRITE_ENDPOINT &&
+    process.env.APPWRITE_PROJECT_ID &&
+    (process.env.APPWRITE_API_KEY ||
+      (process.env.APPWRITE_SERVICE_EMAIL && process.env.APPWRITE_SERVICE_PASSWORD))
+  );
 }
 
 const categories = rowsOf('categories');

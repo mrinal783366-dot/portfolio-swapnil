@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '@/src/db/index.ts';
-import { newsletterSubscribers } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsFindOne,
+  cmsUpdateByNumericId,
+} from '@/src/db/cms-store';
 
 const unsubscribeSchema = z.object({
   email: z.string().trim().email(),
@@ -17,11 +19,11 @@ export async function POST(req: NextRequest) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const [existing] = await db
-      .select()
-      .from(newsletterSubscribers)
-      .where(eq(newsletterSubscribers.email, email))
-      .limit(1);
+    const existing = await cmsFindOne(
+      APPWRITE_COLLECTIONS.newsletterSubscribers,
+      'email',
+      email
+    );
 
     if (!existing) {
       return NextResponse.json(
@@ -30,13 +32,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await db
-      .update(newsletterSubscribers)
-      .set({
+    await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.newsletterSubscribers,
+      Number(existing.id),
+      {
         status: 'unsubscribed',
-        unsubscribedAt: new Date(),
-      })
-      .where(eq(newsletterSubscribers.id, existing.id));
+        unsubscribedAt: new Date().toISOString(),
+      }
+    );
 
     return NextResponse.json({
       ok: true,

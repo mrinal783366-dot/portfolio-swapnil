@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { reviewReports, reviews } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsFindOne,
+} from '@/src/db/cms-store';
 import { requireAuth } from '@/lib/auth-server';
 import { reviewReportSchema } from '@/lib/validation';
 
@@ -28,17 +30,16 @@ export async function POST(
       );
     }
 
-    const [existingReview] = await db
-      .select()
-      .from(reviews)
-      .where(eq(reviews.id, reviewId))
-      .limit(1);
-
+    const existingReview = await cmsFindOne(
+      APPWRITE_COLLECTIONS.reviews,
+      'id',
+      reviewId
+    );
     if (!existingReview) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
 
-    await db.insert(reviewReports).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.reviewReports, {
       reviewId,
       reporterUserId: gate.auth.userId,
       reason: parsed.data.reason,

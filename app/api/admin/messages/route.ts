@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { contactMessages } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsDeleteByNumericId,
+  cmsListAll,
+  cmsUpdateByNumericId,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
+
+const timeOf = (value: unknown) => {
+  const time = value ? new Date(value as string | Date).getTime() : 0;
+  return Number.isNaN(time) ? 0 : time;
+};
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
   if (!gate.ok) return gate.response;
 
   try {
-    const rows = await db
-      .select()
-      .from(contactMessages)
-      .orderBy(desc(contactMessages.createdAt));
-    return NextResponse.json({ messages: rows });
+    const rows = await cmsListAll(APPWRITE_COLLECTIONS.contactMessages);
+    return NextResponse.json({
+      messages: rows.sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt)),
+    });
   } catch (err) {
     console.error('Admin messages fetch failed:', err);
     return NextResponse.json({ error: 'Failed to load messages' }, { status: 500 });
@@ -31,7 +38,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
     }
 
-    const updates: Partial<{ isRead: boolean; status: string }> = {};
+    const updates: Record<string, unknown> = {};
     if (typeof body.isRead === 'boolean') updates.isRead = body.isRead;
     if (
       typeof body.status === 'string' &&
@@ -40,11 +47,11 @@ export async function PATCH(req: NextRequest) {
       updates.status = body.status;
     }
 
-    const [updated] = await db
-      .update(contactMessages)
-      .set(updates)
-      .where(eq(contactMessages.id, id))
-      .returning();
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.contactMessages,
+      id,
+      updates
+    );
 
     if (!updated) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 });
@@ -67,7 +74,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    await db.delete(contactMessages).where(eq(contactMessages.id, id));
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.contactMessages, id);
     await recordAuditLog({
       actorUid: gate.auth.uid,
       actorEmail: gate.auth.email,

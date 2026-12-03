@@ -7,8 +7,6 @@ import React, {
   useEffect,
   useState,
 } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleAuthProvider } from '@/lib/firebase';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -36,21 +34,19 @@ export interface AuthSessionUser {
 }
 
 interface AuthContextValue {
-  firebaseUser: User | null;
   sessionUser: AuthSessionUser | null;
   idToken: string | null;
   loading: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  firebaseUser: null,
   sessionUser: null,
   idToken: null,
   loading: true,
-  signInWithGoogle: async () => {},
+  signIn: async () => {},
   logout: async () => {},
   refreshSession: async () => {},
 });
@@ -127,63 +123,69 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setTheme(next);
   }, [theme, setTheme]);
 
-  // Auth state (token kept in React memory, never localStorage)
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  // Admin auth state. The browser only ever sees the signed site session
+  // token — never an Appwrite API key or service credential.
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [idToken, setIdToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const syncWithServer = useCallback(async (user: User | null) => {
-    if (!user) {
-      setSessionUser(null);
-      setIdToken(null);
-      setLoading(false);
-      return;
-    }
-
+  const syncWithServer = useCallback(async () => {
     try {
-      const token = await user.getIdToken();
-      setIdToken(token);
-      const res = await fetch('/api/auth/session', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch('/api/auth/session', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.authenticated && data.user) {
           setSessionUser(data.user);
+          setIdToken(typeof data.token === 'string' ? data.token : null);
         } else {
           setSessionUser(null);
+          setIdToken(null);
         }
       }
     } catch (err) {
       console.error('Session sync error:', err);
+      setSessionUser(null);
+      setIdToken(null);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      syncWithServer(user);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void syncWithServer();
     });
-    return () => unsub();
+    return () => {
+      active = false;
+    };
   }, [syncWithServer]);
 
-  const signInWithGoogle = useCallback(async () => {
-    const cred = await signInWithPopup(auth, googleAuthProvider);
-    await syncWithServer(cred.user);
-  }, [syncWithServer]);
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Sign-in failed.');
+      }
+      setSessionUser(data.user ?? null);
+      setIdToken(data.token ?? null);
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
-    await signOut(auth);
-    setFirebaseUser(null);
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     setSessionUser(null);
     setIdToken(null);
   }, []);
 
   const refreshSession = useCallback(async () => {
-    await syncWithServer(auth.currentUser);
+    await syncWithServer();
   }, [syncWithServer]);
 
   // Toasts
@@ -200,11 +202,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, cycleTheme }}>
       <AuthContext.Provider
         value={{
-          firebaseUser,
           sessionUser,
           idToken,
           loading,
-          signInWithGoogle,
+          signIn,
           logout,
           refreshSession,
         }}

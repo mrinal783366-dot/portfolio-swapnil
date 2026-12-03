@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/src/db/index.ts';
-import { analyticsEvents } from '@/src/db/schema.ts';
+import { APPWRITE_COLLECTIONS, cmsCreateWithNumericId } from '@/src/db/cms-store';
 import { analyticsEventSchema } from '@/lib/validation';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -27,7 +26,7 @@ export async function POST(req: NextRequest) {
       .digest('hex')
       .slice(0, 16);
 
-    await db.insert(analyticsEvents).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.analyticsEvents, {
       eventName: parsed.data.eventName,
       pagePath: parsed.data.pagePath,
       appId: parsed.data.appId ?? null,

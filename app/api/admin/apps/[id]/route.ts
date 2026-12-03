@@ -1,15 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, desc, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
 import {
-  appChangelogs,
-  appDownloads,
-  appFeatures,
-  appMedia,
-  apps,
-} from '@/src/db/schema.ts';
+  APPWRITE_COLLECTIONS,
+  cmsCreateManyWithNumericIds,
+  cmsDeleteByNumericId,
+  cmsDeleteWhere,
+  cmsFindOne,
+  cmsListAll,
+  cmsUpdateByNumericId,
+  query,
+  type CmsRow,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { appInputSchema, slugify } from '@/lib/validation';
+
+const bySort = (a: CmsRow, b: CmsRow) =>
+  (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
+
+async function loadNested(appId: number) {
+  const [features, downloads, media, changelogs] = await Promise.all([
+    cmsListAll(APPWRITE_COLLECTIONS.appFeatures, [query.equal('appId', appId)]),
+    cmsListAll(APPWRITE_COLLECTIONS.appDownloads, [query.equal('appId', appId)]),
+    cmsListAll(APPWRITE_COLLECTIONS.appMedia, [query.equal('appId', appId)]),
+    cmsListAll(APPWRITE_COLLECTIONS.appChangelogs, [query.equal('appId', appId)]),
+  ]);
+
+  return {
+    features: features.sort(bySort),
+    downloads: downloads.sort(bySort),
+    media: media.sort(bySort),
+    changelogs: changelogs.sort((a, b) =>
+      String(b.releaseDate).localeCompare(String(a.releaseDate))
+    ),
+  };
+}
 
 export async function GET(
   req: NextRequest,
@@ -25,19 +48,13 @@ export async function GET(
   }
 
   try {
-    const [app] = await db.select().from(apps).where(eq(apps.id, appId)).limit(1);
+    const app = await cmsFindOne(APPWRITE_COLLECTIONS.apps, 'id', appId);
     if (!app) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 });
     }
 
-    const [features, downloads, media, changelogs] = await Promise.all([
-      db.select().from(appFeatures).where(eq(appFeatures.appId, appId)).orderBy(asc(appFeatures.sortOrder)),
-      db.select().from(appDownloads).where(eq(appDownloads.appId, appId)).orderBy(asc(appDownloads.sortOrder)),
-      db.select().from(appMedia).where(eq(appMedia.appId, appId)).orderBy(asc(appMedia.sortOrder)),
-      db.select().from(appChangelogs).where(eq(appChangelogs.appId, appId)).orderBy(desc(appChangelogs.releaseDate)),
-    ]);
-
-    return NextResponse.json({ app, features, downloads, media, changelogs });
+    const nested = await loadNested(appId);
+    return NextResponse.json({ app, ...nested });
   } catch (err) {
     console.error('Load app detail failed:', err);
     return NextResponse.json({ error: 'Failed to load application' }, { status: 500 });
@@ -59,20 +76,28 @@ export async function PATCH(
 
   try {
     const body = await req.json();
+    const existing = await cmsFindOne(APPWRITE_COLLECTIONS.apps, 'id', appId);
+    if (!existing) {
+      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+    }
 
-    // Support quick toggle updates (e.g., featured, isPublished, status)
     if (body._quickPatch) {
-      const [updatedQuick] = await db
-        .update(apps)
-        .set({
+      const updatedQuick = await cmsUpdateByNumericId(
+        APPWRITE_COLLECTIONS.apps,
+        appId,
+        {
           ...(typeof body.featured === 'boolean' ? { featured: body.featured } : {}),
-          ...(typeof body.isPublished === 'boolean' ? { isPublished: body.isPublished } : {}),
+          ...(typeof body.isPublished === 'boolean'
+            ? { isPublished: body.isPublished }
+            : {}),
+          ...(typeof body.isProjectOnly === 'boolean'
+            ? { isProjectOnly: body.isProjectOnly }
+            : {}),
           ...(typeof body.status === 'string' ? { status: body.status } : {}),
+          ...(typeof body.version === 'string' ? { version: body.version } : {}),
           ...(typeof body.sortOrder === 'number' ? { sortOrder: body.sortOrder } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(apps.id, appId))
-        .returning();
+        }
+      );
 
       await recordAuditLog({
         actorUid: gate.auth.uid,
@@ -89,6 +114,9 @@ export async function PATCH(
     const normalizedBody = {
       ...body,
       slug: body.slug ? slugify(body.slug) : slugify(body.name ?? ''),
+      fullDescription:
+        String(body.fullDescription ?? '').trim() ||
+        String(body.shortDescription ?? '').trim(),
     };
     const parsed = appInputSchema.safeParse(normalizedBody);
     if (!parsed.success) {
@@ -99,44 +127,41 @@ export async function PATCH(
     }
 
     const data = parsed.data;
-    const [updated] = await db
-      .update(apps)
-      .set({
-        name: data.name,
-        slug: data.slug,
-        shortDescription: data.shortDescription,
-        fullDescription: data.fullDescription,
-        categoryId: data.categoryId ?? null,
-        logoUrl: data.logoUrl ?? '',
-        coverImageUrl: data.coverImageUrl ?? '',
-        version: data.version,
-        releaseDate: data.releaseDate ?? '',
-        updatedReleaseDate: data.updatedReleaseDate ?? '',
-        status: data.status,
-        featured: data.featured,
-        isPublished: data.isPublished,
-        isProjectOnly: data.isProjectOnly,
-        platforms: data.platforms,
-        purposeUseCases: data.purposeUseCases ?? '',
-        technicalSpecs: data.technicalSpecs ?? '',
-        minimumRequirements: data.minimumRequirements ?? '',
-        upcomingFeatures: data.upcomingFeatures ?? '',
-        privacyPolicyUrl: data.privacyPolicyUrl || '/privacy',
-        termsUrl: data.termsUrl || '/terms',
-        sortOrder: data.sortOrder,
-        updatedAt: new Date(),
-      })
-      .where(eq(apps.id, appId))
-      .returning();
+    const updated = await cmsUpdateByNumericId(APPWRITE_COLLECTIONS.apps, appId, {
+      name: data.name,
+      slug: data.slug,
+      shortDescription: data.shortDescription,
+      fullDescription: data.fullDescription || data.shortDescription,
+      categoryId: data.categoryId ?? null,
+      logoUrl: data.logoUrl || data.coverImageUrl || '',
+      coverImageUrl: data.coverImageUrl || data.logoUrl || '',
+      version: data.version,
+      releaseDate: data.releaseDate ?? '',
+      updatedReleaseDate: data.updatedReleaseDate ?? '',
+      status: data.status,
+      featured: data.featured,
+      isPublished: data.isPublished,
+      isProjectOnly: data.isProjectOnly,
+      platforms: data.platforms,
+      purposeUseCases: data.purposeUseCases ?? '',
+      technicalSpecs: data.technicalSpecs ?? '',
+      minimumRequirements: data.minimumRequirements ?? '',
+      upcomingFeatures: data.upcomingFeatures ?? '',
+      privacyPolicyUrl: data.privacyPolicyUrl || '/privacy',
+      termsUrl: data.termsUrl || '/terms',
+      sortOrder: data.sortOrder,
+    });
 
-    if (!updated) {
-      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
-    }
+    await Promise.all([
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appFeatures, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appDownloads, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appMedia, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appChangelogs, 'appId', appId),
+    ]);
 
-    // Replace nested collections cleanly
-    await db.delete(appFeatures).where(eq(appFeatures.appId, appId));
-    if (data.features.length > 0) {
-      await db.insert(appFeatures).values(
+    await Promise.all([
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appFeatures,
         data.features.map((f, idx) => ({
           appId,
           title: f.title,
@@ -144,27 +169,26 @@ export async function PATCH(
           icon: f.icon ?? 'Layers',
           sortOrder: idx,
         }))
-      );
-    }
-
-    await db.delete(appDownloads).where(eq(appDownloads.appId, appId));
-    if (data.downloads.length > 0) {
-      await db.insert(appDownloads).values(
-        data.downloads.map((d, idx) => ({
-          appId,
-          platform: d.platform,
-          label: d.label,
-          downloadUrl: d.downloadUrl,
-          version: d.version ?? data.version,
-          isActive: d.isActive ?? true,
-          sortOrder: idx,
-        }))
-      );
-    }
-
-    await db.delete(appMedia).where(eq(appMedia.appId, appId));
-    if (data.media.length > 0) {
-      await db.insert(appMedia).values(
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appDownloads,
+        data.downloads
+          .filter((d) => d.downloadUrl.trim().length > 0)
+          .map((d, idx) => ({
+            appId,
+            platform: d.platform,
+            label: d.label,
+            downloadUrl: d.downloadUrl,
+            fileId: d.fileId ?? '',
+            fileName: d.fileName ?? '',
+            fileSize: d.fileSize ?? 0,
+            version: d.version ?? data.version,
+            isActive: d.isActive ?? true,
+            sortOrder: idx,
+          }))
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appMedia,
         data.media.map((m, idx) => ({
           appId,
           mediaType: m.mediaType,
@@ -172,12 +196,9 @@ export async function PATCH(
           altText: m.altText ?? '',
           sortOrder: idx,
         }))
-      );
-    }
-
-    await db.delete(appChangelogs).where(eq(appChangelogs.appId, appId));
-    if (data.changelogs.length > 0) {
-      await db.insert(appChangelogs).values(
+      ),
+      cmsCreateManyWithNumericIds(
+        APPWRITE_COLLECTIONS.appChangelogs,
         data.changelogs.map((c) => ({
           appId,
           version: c.version,
@@ -185,8 +206,8 @@ export async function PATCH(
           description: c.description,
           releaseDate: c.releaseDate,
         }))
-      );
-    }
+      ),
+    ]);
 
     await recordAuditLog({
       actorUid: gate.auth.uid,
@@ -194,7 +215,7 @@ export async function PATCH(
       action: 'UPDATE_APP',
       entityType: 'app',
       entityId: appId,
-      details: `Updated app ${updated.name} (v${updated.version})`,
+      details: `Updated app ${updated?.name ?? data.name} (v${data.version})`,
     });
 
     return NextResponse.json({ ok: true, app: updated });
@@ -218,10 +239,18 @@ export async function DELETE(
   }
 
   try {
-    const [deleted] = await db.delete(apps).where(eq(apps.id, appId)).returning();
-    if (!deleted) {
+    const app = await cmsFindOne(APPWRITE_COLLECTIONS.apps, 'id', appId);
+    if (!app) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 });
     }
+
+    await Promise.all([
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appFeatures, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appDownloads, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appMedia, 'appId', appId),
+      cmsDeleteWhere(APPWRITE_COLLECTIONS.appChangelogs, 'appId', appId),
+    ]);
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.apps, appId);
 
     await recordAuditLog({
       actorUid: gate.auth.uid,
@@ -229,7 +258,7 @@ export async function DELETE(
       action: 'DELETE_APP',
       entityType: 'app',
       entityId: appId,
-      details: `Deleted app ${deleted.name}`,
+      details: `Deleted app ${app.name}`,
     });
 
     return NextResponse.json({ ok: true });

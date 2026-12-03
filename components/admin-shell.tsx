@@ -27,7 +27,7 @@ import {
 import { useAuth, useTheme, useToast } from './providers';
 
 const adminNavItems = [
-  { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin', label: 'Control Center', icon: LayoutDashboard },
   { href: '/admin/apps', label: 'Applications', icon: AppWindow },
   { href: '/admin/socials', label: 'Social Hub', icon: Share2 },
   { href: '/admin/reviews', label: 'Reviews', icon: MessageSquareWarning },
@@ -49,10 +49,26 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { sessionUser, loading, signInWithGoogle, logout } = useAuth();
+  const { sessionUser, loading, signIn, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { toast } = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  const handleLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSigningIn(true);
+    try {
+      await signIn(email, password);
+      toast('Signed in successfully.');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Sign-in failed.', 'error');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -70,19 +86,45 @@ export function AdminShell({
             Admin Authentication Required
           </h1>
           <p className="text-sm text-[#475569] dark:text-[#9CA3AF]">
-            Sign in with your authorized administrator Google account to access the portfolio CMS and analytics console.
+            Sign in with your administrator credentials to access the portfolio CMS and analytics console.
           </p>
-          <button
-            type="button"
-            onClick={() =>
-              signInWithGoogle().catch(() =>
-                toast('Sign-in cancelled or failed.', 'error')
-              )
-            }
-            className="btn-3d-blue w-full rounded-xl px-5 py-3 text-sm font-semibold cursor-pointer"
-          >
-            Sign in with Google
-          </button>
+          <form onSubmit={handleLogin} className="space-y-3 text-left">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+                Email address
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="w-full rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="w-full rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="btn-3d-blue w-full rounded-xl px-5 py-3 text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {signingIn ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
           <Link
             href="/"
             className="inline-block text-xs text-[#475569] dark:text-[#9CA3AF] hover:text-[#0284C7] dark:hover:text-[#7DD3FC]"

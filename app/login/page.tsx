@@ -10,17 +10,21 @@ import { SiteFooter } from '@/components/site-footer';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { sessionUser, loading, signInWithGoogle, logout } = useAuth();
+  const { sessionUser, loading, signIn, logout } = useAuth();
   const { toast } = useToast();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
 
-  const handleGoogleLogin = async () => {
+  const handleLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
     setSigningIn(true);
     try {
-      await signInWithGoogle();
+      await signIn(email, password);
       toast('Signed in successfully.');
-    } catch {
-      toast('Google sign-in was cancelled or blocked.', 'error');
+      router.push('/admin');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Sign-in failed.', 'error');
     } finally {
       setSigningIn(false);
     }
@@ -49,27 +53,21 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              {sessionUser.role === 'admin' ? (
-                <button
-                  type="button"
-                  onClick={() => router.push('/admin')}
-                  className="btn-3d-blue w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Open Admin Dashboard
-                </button>
-              ) : (
-                <p className="rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] p-4 text-xs text-[#475569] dark:text-[#9CA3AF]">
-                  Signed in as a community reviewer. You can submit and manage your application reviews across the portfolio.
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => router.push('/admin')}
+                className="btn-3d-blue w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Open Admin Dashboard
+              </button>
 
               <div className="flex items-center justify-between pt-2">
                 <Link
-                  href="/apps"
+                  href="/"
                   className="text-xs font-medium text-[#475569] dark:text-[#9CA3AF] hover:text-[#0284C7] dark:hover:text-[#7DD3FC]"
                 >
-                  Browse Applications
+                  Back to portfolio
                 </Link>
                 <button
                   type="button"
@@ -85,24 +83,55 @@ export default function LoginPage() {
             <div className="space-y-5">
               <div>
                 <h1 className="text-2xl font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
-                  Sign In
+                  Administrator Sign In
                 </h1>
                 <p className="mt-2 text-sm text-[#475569] dark:text-[#9CA3AF]">
-                  Sign in with Google to submit application reviews, vote on helpful feedback, or access the administrator dashboard.
+                  This area is for the portfolio owner. Visitors can browse and
+                  download apps without an account.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={signingIn}
-                className="btn-3d-blue w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-60 cursor-pointer"
-              >
-                {signingIn ? 'Opening Google Sign-In...' : 'Continue with Google'}
-              </button>
+              <form onSubmit={handleLogin} className="space-y-3">
+                <div>
+                  <label htmlFor="login-email" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+                    Email address
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="w-full rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="login-password" className="block text-xs font-medium text-[#475569] dark:text-[#9CA3AF] mb-1">
+                    Password
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="w-full rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={signingIn}
+                  className="btn-3d-blue w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                >
+                  {signingIn ? 'Signing in...' : 'Continue'}
+                </button>
+              </form>
 
               <p className="text-xs text-[#475569] dark:text-[#9CA3AF]">
-                Administrator access is enforced server-side against verified account roles.
+                Access is restricted to the portfolio administrator account. No
+                public sign-up is available.
               </p>
             </div>
           )}

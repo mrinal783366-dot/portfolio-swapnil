@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyRequestAuth } from '@/lib/auth-server';
+import { getTokenFromRequest, verifyRequestAuth } from '@/lib/auth-server';
 
 export async function GET(req: NextRequest) {
   const authCtx = await verifyRequestAuth(req);
@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({
     authenticated: true,
+    token: getTokenFromRequest(req),
     user: {
       uid: authCtx.uid,
       email: authCtx.email,

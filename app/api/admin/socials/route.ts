@@ -1,20 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { socialAccounts } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsListAll,
+  type CmsRow,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { socialAccountSchema } from '@/lib/validation';
+
+const bySort = (a: CmsRow, b: CmsRow) =>
+  (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
   if (!gate.ok) return gate.response;
 
   try {
-    const rows = await db
-      .select()
-      .from(socialAccounts)
-      .orderBy(asc(socialAccounts.sortOrder), asc(socialAccounts.id));
-    return NextResponse.json({ socials: rows });
+    const rows = await cmsListAll(APPWRITE_COLLECTIONS.socialAccounts);
+    return NextResponse.json({ socials: rows.sort(bySort) });
   } catch (err) {
     console.error('Admin socials fetch failed:', err);
     return NextResponse.json({ error: 'Failed to load social accounts' }, { status: 500 });
@@ -35,10 +38,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [created] = await db
-      .insert(socialAccounts)
-      .values(parsed.data)
-      .returning();
+    const created = await cmsCreateWithNumericId(
+      APPWRITE_COLLECTIONS.socialAccounts,
+      parsed.data
+    );
 
     await recordAuditLog({
       actorUid: gate.auth.uid,

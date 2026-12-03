@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
 import {
-  categories,
-  experiences,
-  profiles,
-  skills,
-  websiteSettings,
-} from '@/src/db/schema.ts';
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsDeleteByNumericId,
+  cmsListAll,
+  cmsUpdateSetting,
+  cmsUpsertPrimaryProfile,
+  type CmsRow,
+} from '@/src/db/cms-store';
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import {
   experienceSchema,
@@ -16,6 +16,9 @@ import {
   slugify,
 } from '@/lib/validation';
 
+const bySort = (a: CmsRow, b: CmsRow) =>
+  (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
+
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
   if (!gate.ok) return gate.response;
@@ -23,22 +26,22 @@ export async function GET(req: NextRequest) {
   try {
     const [profileRows, settingRows, skillRows, expRows, catRows] =
       await Promise.all([
-        db.select().from(profiles).limit(1),
-        db.select().from(websiteSettings),
-        db.select().from(skills).orderBy(asc(skills.sortOrder), asc(skills.id)),
-        db.select().from(experiences).orderBy(asc(experiences.sortOrder), asc(experiences.id)),
-        db.select().from(categories).orderBy(asc(categories.sortOrder)),
+        cmsListAll(APPWRITE_COLLECTIONS.profiles),
+        cmsListAll(APPWRITE_COLLECTIONS.websiteSettings),
+        cmsListAll(APPWRITE_COLLECTIONS.skills),
+        cmsListAll(APPWRITE_COLLECTIONS.experiences),
+        cmsListAll(APPWRITE_COLLECTIONS.categories),
       ]);
 
     const settings: Record<string, string> = {};
-    for (const s of settingRows) settings[s.settingKey] = s.settingValue;
+    for (const s of settingRows) settings[s.settingKey] = s.settingValue ?? '';
 
     return NextResponse.json({
-      profile: profileRows[0] ?? null,
+      profile: profileRows.find((p) => p.isPrimary) ?? profileRows[0] ?? null,
       settings,
-      skills: skillRows,
-      experiences: expRows,
-      categories: catRows,
+      skills: skillRows.sort(bySort),
+      experiences: expRows.sort(bySort),
+      categories: catRows.sort(bySort),
     });
   } catch (err) {
     console.error('Admin profile fetch failed:', err);
@@ -61,35 +64,32 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
-      const [existing] = await db.select().from(profiles).limit(1);
-      if (existing) {
-        const [updated] = await db
-          .update(profiles)
-          .set({ ...parsed.data, updatedAt: new Date() })
-          .where(eq(profiles.id, existing.id))
-          .returning();
-        await recordAuditLog({
-          actorUid: gate.auth.uid,
-          actorEmail: gate.auth.email,
-          action: 'UPDATE_PROFILE',
-          entityType: 'profile',
-          entityId: updated.id,
-        });
-        return NextResponse.json({ ok: true, profile: updated });
-      }
+
+      const data = {
+        ...parsed.data,
+        avatarUrl: parsed.data.avatarUrl ?? '',
+        location: parsed.data.location ?? '',
+        whatsappUrl: parsed.data.whatsappUrl ?? '',
+        futureGoals: parsed.data.futureGoals ?? '',
+      };
+
+      const updated = await cmsUpsertPrimaryProfile(data);
+
+      await recordAuditLog({
+        actorUid: gate.auth.uid,
+        actorEmail: gate.auth.email,
+        action: 'UPDATE_PROFILE',
+        entityType: 'profile',
+        entityId: updated.id,
+      });
+      return NextResponse.json({ ok: true, profile: updated });
     }
 
     if (body.section === 'settings' && body.data && typeof body.data === 'object') {
       const entries = Object.entries(body.data as Record<string, unknown>);
       for (const [key, val] of entries) {
         if (typeof key !== 'string' || typeof val !== 'string') continue;
-        await db
-          .insert(websiteSettings)
-          .values({ settingKey: key, settingValue: val, updatedAt: new Date() })
-          .onConflictDoUpdate({
-            target: websiteSettings.settingKey,
-            set: { settingValue: val, updatedAt: new Date() },
-          });
+        await cmsUpdateSetting(key, val.slice(0, 14000));
       }
       await recordAuditLog({
         actorUid: gate.auth.uid,
@@ -122,7 +122,10 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const [created] = await db.insert(skills).values(parsed.data).returning();
+      const created = await cmsCreateWithNumericId(
+        APPWRITE_COLLECTIONS.skills,
+        parsed.data
+      );
       return NextResponse.json({ ok: true, skill: created }, { status: 201 });
     }
 
@@ -134,7 +137,10 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const [created] = await db.insert(experiences).values(parsed.data).returning();
+      const created = await cmsCreateWithNumericId(
+        APPWRITE_COLLECTIONS.experiences,
+        parsed.data
+      );
       return NextResponse.json({ ok: true, experience: created }, { status: 201 });
     }
 
@@ -143,15 +149,12 @@ export async function POST(req: NextRequest) {
       if (name.length < 2) {
         return NextResponse.json({ error: 'Category name required' }, { status: 400 });
       }
-      const [created] = await db
-        .insert(categories)
-        .values({
-          name,
-          slug: slugify(name),
-          description: String(body.data?.description ?? ''),
-          sortOrder: Number(body.data?.sortOrder ?? 0),
-        })
-        .returning();
+      const created = await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.categories, {
+        name: name.slice(0, 160),
+        slug: slugify(name),
+        description: String(body.data?.description ?? '').slice(0, 500),
+        sortOrder: Number(body.data?.sortOrder ?? 0),
+      });
       return NextResponse.json({ ok: true, category: created }, { status: 201 });
     }
 
@@ -174,15 +177,15 @@ export async function DELETE(req: NextRequest) {
 
   try {
     if (section === 'skill') {
-      await db.delete(skills).where(eq(skills.id, id));
+      await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.skills, id);
       return NextResponse.json({ ok: true });
     }
     if (section === 'experience') {
-      await db.delete(experiences).where(eq(experiences.id, id));
+      await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.experiences, id);
       return NextResponse.json({ ok: true });
     }
     if (section === 'category') {
-      await db.delete(categories).where(eq(categories.id, id));
+      await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.categories, id);
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: 'Invalid section' }, { status: 400 });

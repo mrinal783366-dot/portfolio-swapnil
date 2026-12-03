@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { analyticsEvents, newsletterSubscribers } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsFindOne,
+  cmsUpdateByNumericId,
+} from '@/src/db/cms-store';
 import { newsletterSubscribeSchema } from '@/lib/validation';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendTransactionalEmail } from '@/lib/email';
@@ -35,11 +38,11 @@ export async function POST(req: NextRequest) {
     const rawToken = crypto.randomBytes(24).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    const [existing] = await db
-      .select()
-      .from(newsletterSubscribers)
-      .where(eq(newsletterSubscribers.email, email))
-      .limit(1);
+    const existing = await cmsFindOne(
+      APPWRITE_COLLECTIONS.newsletterSubscribers,
+      'email',
+      email
+    );
 
     if (existing) {
       if (existing.status === 'active') {
@@ -50,16 +53,17 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      await db
-        .update(newsletterSubscribers)
-        .set({
+      await cmsUpdateByNumericId(
+        APPWRITE_COLLECTIONS.newsletterSubscribers,
+        Number(existing.id),
+        {
           name: parsed.data.name || existing.name,
           status: 'active',
           confirmationTokenHash: tokenHash,
-          confirmedAt: new Date(),
+          confirmedAt: new Date().toISOString(),
           unsubscribedAt: null,
-        })
-        .where(eq(newsletterSubscribers.id, existing.id));
+        }
+      );
 
       return NextResponse.json({
         ok: true,
@@ -68,15 +72,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await db.insert(newsletterSubscribers).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.newsletterSubscribers, {
       email,
       name: parsed.data.name ?? '',
       status: 'active',
       confirmationTokenHash: tokenHash,
-      confirmedAt: new Date(),
+      subscribedAt: new Date().toISOString(),
+      confirmedAt: new Date().toISOString(),
     });
 
-    await db.insert(analyticsEvents).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.analyticsEvents, {
       eventName: 'newsletter_subscribe',
       pagePath: '/newsletter',
       deviceCategory: 'desktop',
@@ -85,7 +90,7 @@ export async function POST(req: NextRequest) {
     await sendTransactionalEmail({
       to: email,
       subject: 'Welcome to Developer & App Release Updates',
-      text: `Thanks for subscribing! You will receive concise updates when new apps or essays ship.\n\nTo unsubscribe anytime, visit ${process.env.APP_URL ?? ''}/newsletter/unsubscribe?email=${encodeURIComponent(email)}`,
+      text: `Thanks for subscribing! You will receive concise updates when new apps or posts ship.\n\nTo unsubscribe anytime, visit ${process.env.APP_URL ?? ''}/newsletter/unsubscribe?email=${encodeURIComponent(email)}`,
     });
 
     return NextResponse.json({

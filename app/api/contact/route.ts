@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/src/db/index.ts';
-import { analyticsEvents, contactMessages } from '@/src/db/schema.ts';
+import { APPWRITE_COLLECTIONS, cmsCreateWithNumericId } from '@/src/db/cms-store';
 import { getSiteIdentity } from '@/src/db/queries.ts';
 import { contactSchema } from '@/lib/validation';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -31,9 +30,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, message: 'Message received.' });
     }
 
-    const [created] = await db
-      .insert(contactMessages)
-      .values({
+    const created = await cmsCreateWithNumericId(
+      APPWRITE_COLLECTIONS.contactMessages,
+      {
         name: parsed.data.name,
         email: parsed.data.email,
         subject: parsed.data.subject,
@@ -41,10 +40,10 @@ export async function POST(req: NextRequest) {
         message: parsed.data.message,
         status: 'new',
         isRead: false,
-      })
-      .returning();
+      }
+    );
 
-    await db.insert(analyticsEvents).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.analyticsEvents, {
       eventName: 'contact_submit',
       pagePath: '/contact',
       deviceCategory: 'desktop',

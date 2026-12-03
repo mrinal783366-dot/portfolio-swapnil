@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import { analyticsEvents, apps, reviews } from '@/src/db/schema.ts';
+import {
+  APPWRITE_COLLECTIONS,
+  cmsCreateWithNumericId,
+  cmsDeleteByNumericId,
+  cmsFindOne,
+  cmsListAll,
+  cmsUpdateByNumericId,
+  query,
+} from '@/src/db/cms-store';
 import { requireAuth } from '@/lib/auth-server';
 import { reviewCreateSchema, reviewUpdateSchema } from '@/lib/validation';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -28,49 +34,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [targetApp] = await db
-      .select()
-      .from(apps)
-      .where(and(eq(apps.id, parsed.data.appId), eq(apps.isPublished, true)))
-      .limit(1);
-
-    if (!targetApp) {
+    const targetApp = await cmsFindOne(
+      APPWRITE_COLLECTIONS.apps,
+      'id',
+      parsed.data.appId
+    );
+    if (!targetApp || !targetApp.isPublished) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 });
     }
 
-    const [existing] = await db
-      .select()
-      .from(reviews)
-      .where(
-        and(
-          eq(reviews.appId, parsed.data.appId),
-          eq(reviews.userId, gate.auth.userId)
-        )
-      )
-      .limit(1);
+    const appReviews = await cmsListAll(APPWRITE_COLLECTIONS.reviews, [
+      query.equal('appId', parsed.data.appId),
+    ]);
+    const existing = appReviews.find((r) => r.userId === gate.auth.userId);
 
     if (existing) {
       return NextResponse.json(
-        { error: 'You have already reviewed this application. You can edit your existing review.' },
+        {
+          error:
+            'You have already reviewed this application. You can edit your existing review.',
+        },
         { status: 409 }
       );
     }
 
-    const [created] = await db
-      .insert(reviews)
-      .values({
-        appId: parsed.data.appId,
-        userId: gate.auth.userId,
-        authorName: gate.auth.displayName || gate.auth.email.split('@')[0],
-        authorAvatarUrl: gate.auth.avatarUrl || '',
-        rating: parsed.data.rating,
-        title: parsed.data.title ?? '',
-        content: parsed.data.content,
-        status: 'approved',
-      })
-      .returning();
+    const created = await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.reviews, {
+      appId: parsed.data.appId,
+      userId: gate.auth.userId,
+      authorName:
+        parsed.data.authorName ||
+        gate.auth.displayName ||
+        gate.auth.email.split('@')[0],
+      authorAvatarUrl: gate.auth.avatarUrl || '',
+      rating: parsed.data.rating,
+      title: parsed.data.title ?? '',
+      content: parsed.data.content,
+      status: 'approved',
+      helpfulCount: 0,
+    });
 
-    await db.insert(analyticsEvents).values({
+    await cmsCreateWithNumericId(APPWRITE_COLLECTIONS.analyticsEvents, {
       eventName: 'review_submit',
       pagePath: `/apps/${targetApp.slug}`,
       appId: targetApp.id,
@@ -102,29 +105,23 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const [existing] = await db
-      .select()
-      .from(reviews)
-      .where(eq(reviews.id, reviewId))
-      .limit(1);
-
+    const existing = await cmsFindOne(APPWRITE_COLLECTIONS.reviews, 'id', reviewId);
     if (!existing) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
-    if (existing.userId !== gate.auth.userId) {
+    if (existing.userId !== gate.auth.userId && gate.auth.role !== 'admin') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const [updated] = await db
-      .update(reviews)
-      .set({
+    const updated = await cmsUpdateByNumericId(
+      APPWRITE_COLLECTIONS.reviews,
+      reviewId,
+      {
         rating: parsed.data.rating,
         title: parsed.data.title ?? '',
         content: parsed.data.content,
-        updatedAt: new Date(),
-      })
-      .where(eq(reviews.id, reviewId))
-      .returning();
+      }
+    );
 
     return NextResponse.json({ ok: true, review: updated });
   } catch (err) {
@@ -143,12 +140,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid review ID' }, { status: 400 });
     }
 
-    const [existing] = await db
-      .select()
-      .from(reviews)
-      .where(eq(reviews.id, reviewId))
-      .limit(1);
-
+    const existing = await cmsFindOne(APPWRITE_COLLECTIONS.reviews, 'id', reviewId);
     if (!existing) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
@@ -156,7 +148,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    await db.delete(reviews).where(eq(reviews.id, reviewId));
+    await cmsDeleteByNumericId(APPWRITE_COLLECTIONS.reviews, reviewId);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Delete review failed:', err);

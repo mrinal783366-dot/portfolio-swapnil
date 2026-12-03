@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc } from 'drizzle-orm';
-import { db } from '@/src/db/index.ts';
-import {
-  analyticsEvents,
-  apps,
-  auditLogs,
-  blogPosts,
-  contactMessages,
-  newsletterSubscribers,
-  reviews,
-  socialAccounts,
-} from '@/src/db/schema.ts';
+import { APPWRITE_COLLECTIONS, cmsListAll } from '@/src/db/cms-store';
 import { requireAdmin } from '@/lib/auth-server';
 import { aggregateAnalytics, calculateRatingSummary } from '@/lib/portfolio-logic';
+
+const timeOf = (value: unknown) => {
+  const time = value ? new Date(value as string | Date).getTime() : 0;
+  return Number.isNaN(time) ? 0 : time;
+};
 
 export async function GET(req: NextRequest) {
   const gate = await requireAdmin(req);
@@ -32,19 +26,21 @@ export async function GET(req: NextRequest) {
       allEvents,
       recentAudit,
     ] = await Promise.all([
-      db.select().from(apps),
-      db.select().from(socialAccounts),
-      db.select().from(reviews),
-      db.select().from(contactMessages),
-      db.select().from(newsletterSubscribers),
-      db.select().from(blogPosts),
-      db.select().from(analyticsEvents).orderBy(desc(analyticsEvents.createdAt)),
-      db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(12),
+      cmsListAll(APPWRITE_COLLECTIONS.apps),
+      cmsListAll(APPWRITE_COLLECTIONS.socialAccounts),
+      cmsListAll(APPWRITE_COLLECTIONS.reviews),
+      cmsListAll(APPWRITE_COLLECTIONS.contactMessages),
+      cmsListAll(APPWRITE_COLLECTIONS.newsletterSubscribers),
+      cmsListAll(APPWRITE_COLLECTIONS.blogPosts),
+      cmsListAll(APPWRITE_COLLECTIONS.analyticsEvents),
+      cmsListAll(APPWRITE_COLLECTIONS.auditLogs),
     ]);
 
     const approvedReviews = allReviews.filter((r) => r.status === 'approved');
-    const ratingSummary = calculateRatingSummary(approvedReviews);
-    const analytics = aggregateAnalytics(allEvents, days);
+    const ratingSummary = calculateRatingSummary(
+      approvedReviews.map((r) => ({ rating: Number(r.rating) }))
+    );
+    const analytics = aggregateAnalytics(allEvents as never, days);
 
     const appCounts = new Map<number, { views: number; downloads: number }>();
     for (const ev of allEvents) {
@@ -102,7 +98,9 @@ export async function GET(req: NextRequest) {
       analytics,
       popularApps,
       popularSocials,
-      recentAudit,
+      recentAudit: recentAudit
+        .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+        .slice(0, 12),
     });
   } catch (err) {
     console.error('Admin overview failed:', err);

@@ -1,36 +1,24 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
-import { db } from './index.ts';
 import {
-  analyticsEvents,
-  appChangelogs,
-  appDownloads,
-  appFeatures,
-  appMedia,
-  apps,
-  blogCategories,
-  blogPosts,
-  categories,
-  experiences,
-  profiles,
-  reviews,
-  skills,
-  socialAccounts,
-  websiteSettings,
-} from './schema.ts';
-import { ensureSeeded } from './seed.ts';
+  APPWRITE_COLLECTIONS,
+  cmsFindOne,
+  cmsListAll,
+  isRemoteCmsEnabled,
+  query,
+  type CmsRow,
+} from './cms-store';
+import { isAppwriteConfigured, normalizeDocument } from '../../lib/appwrite/server';
 import { calculateRatingSummary } from '../../lib/portfolio-logic';
-import {
-  isDemoMode,
-  demoSiteIdentity,
-  demoPublishedApps,
-  demoAppBySlug,
-  demoActiveSocialAccounts,
-  demoPublishedBlogPosts,
-  demoBlogPostBySlug,
-  demoAboutData,
-  demoHomeStats,
-  demoRecentApprovedReviews,
-} from './demo-data.ts';
+
+export interface SiteNotice {
+  id: string;
+  title: string;
+  message: string;
+  type: 'notice' | 'update' | 'alert';
+  linkUrl?: string;
+  linkLabel?: string;
+  isActive: boolean;
+  createdAt: string;
+}
 
 export interface PublicSiteData {
   profile: {
@@ -50,43 +38,104 @@ export interface PublicSiteData {
   settings: Record<string, string>;
 }
 
-export async function getSiteIdentity(): Promise<PublicSiteData> {
-  if (isDemoMode()) return demoSiteIdentity() as never;
-  await ensureSeeded();
+const bySort = (a: CmsRow, b: CmsRow) =>
+  (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.id ?? 0) - (b.id ?? 0);
+
+const timeOf = (value: unknown): number => {
+  if (!value) return 0;
+  const time = new Date(value as string | Date).getTime();
+  return Number.isNaN(time) ? 0 : time;
+};
+
+export function parseNoticesSetting(raw: string | undefined): SiteNotice[] {
+  if (!raw) return [];
   try {
-    const [profileRow] = await db.select().from(profiles).limit(1);
-    const settingsRows = await db.select().from(websiteSettings);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((n) => n && typeof n === 'object' && typeof n.title === 'string')
+      .map((n) => ({
+        id: String(n.id ?? ''),
+        title: String(n.title ?? ''),
+        message: String(n.message ?? ''),
+        type:
+          n.type === 'update' || n.type === 'alert' ? n.type : ('notice' as const),
+        linkUrl: typeof n.linkUrl === 'string' ? n.linkUrl : '',
+        linkLabel: typeof n.linkLabel === 'string' ? n.linkLabel : '',
+        isActive: n.isActive !== false,
+        createdAt: String(n.createdAt ?? new Date().toISOString()),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export async function getSiteIdentity(): Promise<PublicSiteData> {
+  try {
+    const [profileRow, settingRows] = await Promise.all([
+      cmsFindOne(APPWRITE_COLLECTIONS.profiles, 'isPrimary', true),
+      cmsListAll(APPWRITE_COLLECTIONS.websiteSettings),
+    ]);
+    const profile =
+      profileRow ?? (await cmsFindOne(APPWRITE_COLLECTIONS.profiles, 'id', 1));
+
     const settings: Record<string, string> = {};
-    for (const row of settingsRows) {
-      settings[row.settingKey] = row.settingValue;
+    for (const row of settingRows) {
+      if (typeof row.settingKey === 'string') {
+        settings[row.settingKey] = String(row.settingValue ?? '');
+      }
     }
 
     return {
       profile: {
-        id: profileRow?.id ?? 1,
-        fullName: profileRow?.fullName ?? 'Swapnil Biswas',
-        displayName: profileRow?.displayName ?? 'Swapnil Biswas',
+        id: profile?.id ?? 1,
+        fullName: profile?.fullName ?? 'Swapnil Biswas',
+        displayName: profile?.displayName ?? 'Swapnil Biswas',
         avatarUrl:
-          profileRow?.avatarUrl ?? '/assets/aistudio/1796146964713_b24d18a7.jpg',
+          profile?.avatarUrl ?? '/assets/aistudio/1796146964713_b24d18a7.jpg',
         professionalTitle:
-          profileRow?.professionalTitle ??
+          profile?.professionalTitle ??
           'Full-Stack Engineer & Independent App Creator',
         shortIntro:
-          profileRow?.shortIntro ??
-          'Designing focused software products, creative studios, and interactive digital experiences.',
-        bio: profileRow?.bio ?? '',
-        location: profileRow?.location ?? 'Jhenidah, Bangladesh',
-        contactEmail: profileRow?.contactEmail ?? 'swapnilbiswas282@gmail.com',
-        whatsappUrl: profileRow?.whatsappUrl ?? '',
-        interests: profileRow?.interests ?? [],
-        futureGoals: profileRow?.futureGoals ?? '',
+          profile?.shortIntro ??
+          'Architecting thoughtful software tools and modern digital experiences.',
+        bio: profile?.bio ?? '',
+        location: profile?.location ?? 'Jhenidah, Bangladesh',
+        contactEmail: profile?.contactEmail ?? 'swapnilbiswas282@gmail.com',
+        whatsappUrl: profile?.whatsappUrl ?? '',
+        interests: Array.isArray(profile?.interests) ? profile.interests : [],
+        futureGoals: profile?.futureGoals ?? '',
       },
       settings,
     };
   } catch (err) {
-    console.error('Failed to load site identity:', err);
-    throw new Error('Failed to load site identity', { cause: err });
+    console.error('[cms] site identity failed:', err);
+    return {
+      profile: {
+        id: 1,
+        fullName: 'Swapnil Biswas',
+        displayName: 'Swapnil Biswas',
+        avatarUrl: '/assets/aistudio/1796146964713_b24d18a7.jpg',
+        professionalTitle: 'Full-Stack Engineer & Independent App Creator',
+        shortIntro:
+          'Architecting thoughtful software tools and modern digital experiences.',
+        bio: '',
+        location: 'Jhenidah, Bangladesh',
+        contactEmail: 'swapnilbiswas282@gmail.com',
+        whatsappUrl: '',
+        interests: [],
+        futureGoals: '',
+      },
+      settings: {},
+    };
   }
+}
+
+export async function getSiteNotices(activeOnly = true): Promise<SiteNotice[]> {
+  const { settings } = await getSiteIdentity();
+  const list = parseNoticesSetting(settings.site_notices);
+  const filtered = activeOnly ? list.filter((n) => n.isActive) : list;
+  return filtered.sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt));
 }
 
 export async function getPublishedAppsWithStats(options?: {
@@ -94,41 +143,24 @@ export async function getPublishedAppsWithStats(options?: {
   includeProjects?: boolean;
   filter?: 'apps' | 'projects' | 'all';
 }) {
-  if (isDemoMode()) return demoPublishedApps(options) as never;
-  await ensureSeeded();
   try {
-    const allApps = await db
-      .select()
-      .from(apps)
-      .where(eq(apps.isPublished, true))
-      .orderBy(asc(apps.sortOrder), desc(apps.createdAt));
+    const [allApps, allCats, approvedReviews, allDownloads] = await Promise.all([
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+      cmsListAll(APPWRITE_COLLECTIONS.categories),
+      cmsListAll(APPWRITE_COLLECTIONS.reviews, [query.equal('status', 'approved')]),
+      cmsListAll(APPWRITE_COLLECTIONS.appDownloads, [query.equal('isActive', true)]),
+    ]);
 
-    const allCats = await db
-      .select()
-      .from(categories)
-      .orderBy(asc(categories.sortOrder));
     const catMap = new Map(allCats.map((c) => [c.id, c]));
-
-    const approvedReviews = await db
-      .select({ appId: reviews.appId, rating: reviews.rating })
-      .from(reviews)
-      .where(eq(reviews.status, 'approved'));
-
-    const allDownloads = await db
-      .select()
-      .from(appDownloads)
-      .where(eq(appDownloads.isActive, true))
-      .orderBy(asc(appDownloads.sortOrder));
-
     const reviewsByApp = new Map<number, Array<{ rating: number }>>();
     for (const r of approvedReviews) {
       const list = reviewsByApp.get(r.appId) ?? [];
-      list.push({ rating: r.rating });
+      list.push({ rating: Number(r.rating) });
       reviewsByApp.set(r.appId, list);
     }
 
-    const downloadsByApp = new Map<number, typeof allDownloads>();
-    for (const d of allDownloads) {
+    const downloadsByApp = new Map<number, CmsRow[]>();
+    for (const d of allDownloads.sort(bySort)) {
       const list = downloadsByApp.get(d.appId) ?? [];
       list.push(d);
       downloadsByApp.set(d.appId, list);
@@ -142,11 +174,13 @@ export async function getPublishedAppsWithStats(options?: {
         if (options?.includeProjects === false) return !a.isProjectOnly;
         return true;
       })
+      .sort((a, b) => bySort(a, b) || timeOf(b.createdAt) - timeOf(a.createdAt))
       .map((a) => {
         const cat = a.categoryId ? catMap.get(a.categoryId) : undefined;
         const summary = calculateRatingSummary(reviewsByApp.get(a.id) ?? []);
         return {
           ...a,
+          platforms: Array.isArray(a.platforms) ? a.platforms : [],
           categoryName: cat?.name ?? 'General',
           categorySlug: cat?.slug ?? 'general',
           averageRating: summary.averageRating,
@@ -155,201 +189,193 @@ export async function getPublishedAppsWithStats(options?: {
         };
       });
 
-    return { apps: mapped, categories: allCats };
+    return { apps: mapped, categories: allCats.sort(bySort) };
   } catch (err) {
-    console.error('Failed to fetch applications:', err);
-    throw new Error('Failed to load applications', { cause: err });
+    console.error('[cms] published applications failed:', err);
+    return { apps: [], categories: [] };
   }
 }
 
 export async function getAppBySlug(slug: string) {
-  if (isDemoMode()) return demoAppBySlug(slug) as never;
-  await ensureSeeded();
   try {
-    const [app] = await db
-      .select()
-      .from(apps)
-      .where(and(eq(apps.slug, slug), eq(apps.isPublished, true)))
-      .limit(1);
+    const app = await cmsFindOne(APPWRITE_COLLECTIONS.apps, 'slug', slug);
+    if (!app || !app.isPublished) return null;
 
-    if (!app) return null;
-
-    const [cat] = app.categoryId
-      ? await db.select().from(categories).where(eq(categories.id, app.categoryId)).limit(1)
-      : [];
-
-    const features = await db
-      .select()
-      .from(appFeatures)
-      .where(eq(appFeatures.appId, app.id))
-      .orderBy(asc(appFeatures.sortOrder));
-
-    const media = await db
-      .select()
-      .from(appMedia)
-      .where(eq(appMedia.appId, app.id))
-      .orderBy(asc(appMedia.sortOrder));
-
-    const downloads = await db
-      .select()
-      .from(appDownloads)
-      .where(and(eq(appDownloads.appId, app.id), eq(appDownloads.isActive, true)))
-      .orderBy(asc(appDownloads.sortOrder));
-
-    const changelogs = await db
-      .select()
-      .from(appChangelogs)
-      .where(eq(appChangelogs.appId, app.id))
-      .orderBy(desc(appChangelogs.releaseDate));
-
-    const approvedReviews = await db
-      .select()
-      .from(reviews)
-      .where(and(eq(reviews.appId, app.id), eq(reviews.status, 'approved')))
-      .orderBy(desc(reviews.helpfulCount), desc(reviews.createdAt));
-
-    const ratingSummary = calculateRatingSummary(approvedReviews);
-
-    const relatedRows = await db
-      .select()
-      .from(apps)
-      .where(eq(apps.isPublished, true))
-      .orderBy(asc(apps.sortOrder))
-      .limit(5);
-
-    const relatedApps = relatedRows.filter((r) => r.id !== app.id).slice(0, 3);
-
-    return {
-      app: {
-        ...app,
-        categoryName: cat?.name ?? 'General',
-        categorySlug: cat?.slug ?? 'general',
-      },
+    const [
+      cat,
       features,
       media,
       downloads,
       changelogs,
-      reviews: approvedReviews,
-      ratingSummary,
-      relatedApps,
+      approvedReviews,
+      relatedRows,
+    ] = await Promise.all([
+      app.categoryId
+        ? cmsFindOne(APPWRITE_COLLECTIONS.categories, 'id', app.categoryId)
+        : Promise.resolve(null),
+      cmsListAll(APPWRITE_COLLECTIONS.appFeatures, [query.equal('appId', app.id)]),
+      cmsListAll(APPWRITE_COLLECTIONS.appMedia, [query.equal('appId', app.id)]),
+      cmsListAll(APPWRITE_COLLECTIONS.appDownloads, [query.equal('appId', app.id)]),
+      cmsListAll(APPWRITE_COLLECTIONS.appChangelogs, [query.equal('appId', app.id)]),
+      cmsListAll(APPWRITE_COLLECTIONS.reviews, [
+        query.equal('appId', app.id),
+        query.equal('status', 'approved'),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+    ]);
+
+    const sortedReviews = approvedReviews.sort(
+      (a, b) =>
+        (b.helpfulCount ?? 0) - (a.helpfulCount ?? 0) ||
+        timeOf(b.createdAt) - timeOf(a.createdAt)
+    );
+
+    return {
+      app: {
+        ...app,
+        platforms: Array.isArray(app.platforms) ? app.platforms : [],
+        categoryName: cat?.name ?? 'General',
+        categorySlug: cat?.slug ?? 'general',
+      },
+      features: features.sort(bySort),
+      media: media.sort(bySort),
+      downloads: downloads.filter((d) => d.isActive !== false).sort(bySort),
+      changelogs: changelogs.sort((a, b) =>
+        String(b.releaseDate).localeCompare(String(a.releaseDate))
+      ),
+      reviews: sortedReviews,
+      ratingSummary: calculateRatingSummary(sortedReviews),
+      relatedApps: relatedRows
+        .filter((row) => row.id !== app.id)
+        .sort(bySort)
+        .slice(0, 3),
     };
   } catch (err) {
-    console.error('Failed to fetch app detail:', err);
-    throw new Error('Failed to load application detail', { cause: err });
+    console.error('[cms] application detail failed:', err);
+    return null;
   }
 }
 
 export async function getActiveSocialAccounts(featuredOnly = false) {
-  if (isDemoMode()) return demoActiveSocialAccounts(featuredOnly) as never;
-  await ensureSeeded();
   try {
-    const rows = await db
-      .select()
-      .from(socialAccounts)
-      .where(eq(socialAccounts.isActive, true))
-      .orderBy(asc(socialAccounts.sortOrder), asc(socialAccounts.id));
-    return featuredOnly ? rows.filter((r) => r.featured) : rows;
+    const rows = await cmsListAll(APPWRITE_COLLECTIONS.socialAccounts, [
+      query.equal('isActive', true),
+    ]);
+    const sorted = rows.sort(bySort);
+    return featuredOnly ? sorted.filter((r) => r.featured) : sorted;
   } catch (err) {
-    console.error('Failed to fetch social accounts:', err);
-    throw new Error('Failed to load social accounts', { cause: err });
+    console.error('[cms] social accounts failed:', err);
+    return [];
   }
 }
 
 export async function getPublishedBlogPosts(limit?: number) {
-  if (isDemoMode()) return demoPublishedBlogPosts(limit) as never;
-  await ensureSeeded();
   try {
-    const cats = await db.select().from(blogCategories);
-    const catMap = new Map(cats.map((c) => [c.id, c]));
+    const [categories, rows] = await Promise.all([
+      cmsListAll(APPWRITE_COLLECTIONS.blogCategories),
+      cmsListAll(APPWRITE_COLLECTIONS.blogPosts, [
+        query.equal('status', 'published'),
+      ]),
+    ]);
+    const catMap = new Map(categories.map((c) => [c.id, c]));
 
-    const rows = await db
-      .select()
-      .from(blogPosts)
-      .where(eq(blogPosts.status, 'published'))
-      .orderBy(desc(blogPosts.publishedAt), desc(blogPosts.createdAt));
-
-    const mapped = rows.map((p) => ({
-      ...p,
-      categoryName: p.categoryId ? catMap.get(p.categoryId)?.name ?? 'Updates' : 'Updates',
-      categorySlug: p.categoryId ? catMap.get(p.categoryId)?.slug ?? 'updates' : 'updates',
-    }));
+    const sorted = rows
+      .sort(
+        (a, b) =>
+          timeOf(b.publishedAt) - timeOf(a.publishedAt) ||
+          timeOf(b.createdAt) - timeOf(a.createdAt)
+      )
+      .map((p) => ({
+        ...p,
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        categoryName: p.categoryId
+          ? catMap.get(p.categoryId)?.name ?? 'Updates'
+          : 'Updates',
+        categorySlug: p.categoryId
+          ? catMap.get(p.categoryId)?.slug ?? 'updates'
+          : 'updates',
+      }));
 
     return {
-      posts: limit ? mapped.slice(0, limit) : mapped,
-      categories: cats,
+      posts: limit ? sorted.slice(0, limit) : sorted,
+      categories,
     };
   } catch (err) {
-    console.error('Failed to fetch blog posts:', err);
-    throw new Error('Failed to load blog posts', { cause: err });
+    console.error('[cms] blog posts failed:', err);
+    return { posts: [], categories: [] };
   }
 }
 
 export async function getBlogPostBySlug(slug: string) {
-  if (isDemoMode()) return demoBlogPostBySlug(slug) as never;
-  await ensureSeeded();
   try {
-    const [post] = await db
-      .select()
-      .from(blogPosts)
-      .where(and(eq(blogPosts.slug, slug), eq(blogPosts.status, 'published')))
-      .limit(1);
+    const post = await cmsFindOne(APPWRITE_COLLECTIONS.blogPosts, 'slug', slug);
+    if (!post || post.status !== 'published') return null;
 
-    if (!post) return null;
-
-    const [cat] = post.categoryId
-      ? await db
-          .select()
-          .from(blogCategories)
-          .where(eq(blogCategories.id, post.categoryId))
-          .limit(1)
-      : [];
+    const cat = post.categoryId
+      ? await cmsFindOne(
+          APPWRITE_COLLECTIONS.blogCategories,
+          'id',
+          post.categoryId
+        )
+      : null;
 
     return {
       ...post,
+      tags: Array.isArray(post.tags) ? post.tags : [],
       categoryName: cat?.name ?? 'Updates',
       categorySlug: cat?.slug ?? 'updates',
     };
   } catch (err) {
-    console.error('Failed to fetch blog post:', err);
-    throw new Error('Failed to load blog post', { cause: err });
+    console.error('[cms] blog post failed:', err);
+    return null;
   }
 }
 
 export async function getAboutData() {
-  if (isDemoMode()) return demoAboutData() as never;
-  await ensureSeeded();
   try {
     const [identity, skillRows, expRows] = await Promise.all([
       getSiteIdentity(),
-      db.select().from(skills).orderBy(asc(skills.sortOrder), asc(skills.id)),
-      db.select().from(experiences).orderBy(asc(experiences.sortOrder), asc(experiences.id)),
+      cmsListAll(APPWRITE_COLLECTIONS.skills),
+      cmsListAll(APPWRITE_COLLECTIONS.experiences),
     ]);
     return {
       ...identity,
-      skills: skillRows,
-      experiences: expRows,
+      skills: skillRows.sort(bySort),
+      experiences: expRows.sort(bySort),
     };
   } catch (err) {
-    console.error('Failed to load about data:', err);
-    throw new Error('Failed to load profile information', { cause: err });
+    console.error('[cms] about data failed:', err);
+    return {
+      ...(await getSiteIdentity()),
+      skills: [],
+      experiences: [],
+    };
   }
 }
 
 export async function getHomeStats() {
-  if (isDemoMode()) return demoHomeStats() as never;
-  await ensureSeeded();
   try {
-    const [publishedApps, activeSocials, publishedPosts, approvedReviews, downloadClicks] =
-      await Promise.all([
-        db.select().from(apps).where(eq(apps.isPublished, true)),
-        db.select().from(socialAccounts).where(eq(socialAccounts.isActive, true)),
-        db.select().from(blogPosts).where(eq(blogPosts.status, 'published')),
-        db.select().from(reviews).where(eq(reviews.status, 'approved')),
-        db
-          .select()
-          .from(analyticsEvents)
-          .where(eq(analyticsEvents.eventName, 'download_click')),
-      ]);
+    const [
+      publishedApps,
+      activeSocials,
+      publishedPosts,
+      approvedReviews,
+      downloadClicks,
+    ] = await Promise.all([
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+      cmsListAll(APPWRITE_COLLECTIONS.socialAccounts, [
+        query.equal('isActive', true),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.blogPosts, [
+        query.equal('status', 'published'),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.reviews, [
+        query.equal('status', 'approved'),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.analyticsEvents, [
+        query.equal('eventName', 'download_click'),
+      ]),
+    ]);
 
     return {
       appCount: publishedApps.length,
@@ -359,7 +385,7 @@ export async function getHomeStats() {
       downloadClickCount: downloadClicks.length,
     };
   } catch (err) {
-    console.error('Failed to load home stats:', err);
+    console.error('[cms] home stats failed:', err);
     return {
       appCount: 0,
       socialCount: 0,
@@ -371,28 +397,54 @@ export async function getHomeStats() {
 }
 
 export async function getRecentApprovedReviews(limit = 4) {
-  if (isDemoMode()) return demoRecentApprovedReviews(limit) as never;
-  await ensureSeeded();
   try {
-    const rows = await db
-      .select({
-        id: reviews.id,
-        rating: reviews.rating,
-        title: reviews.title,
-        content: reviews.content,
-        authorName: reviews.authorName,
-        createdAt: reviews.createdAt,
-        appName: apps.name,
-        appSlug: apps.slug,
-      })
-      .from(reviews)
-      .innerJoin(apps, eq(reviews.appId, apps.id))
-      .where(and(eq(reviews.status, 'approved'), eq(apps.isPublished, true)))
-      .orderBy(desc(reviews.createdAt))
-      .limit(limit);
-    return rows;
+    const [rows, apps] = await Promise.all([
+      cmsListAll(APPWRITE_COLLECTIONS.reviews, [
+        query.equal('status', 'approved'),
+      ]),
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+    ]);
+    const appMap = new Map(apps.map((a) => [a.id, a]));
+    return rows
+      .filter((row) => row.appId && appMap.has(row.appId))
+      .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+      .slice(0, limit)
+      .map((row) => {
+        const app = appMap.get(row.appId);
+        return {
+          id: row.id,
+          rating: row.rating,
+          title: row.title,
+          content: row.content,
+          authorName: row.authorName,
+          createdAt: row.createdAt,
+          appName: app?.name ?? 'Application',
+          appSlug: app?.slug ?? '',
+        };
+      });
   } catch (err) {
-    console.error('Failed to load recent reviews:', err);
+    console.error('[cms] recent reviews failed:', err);
     return [];
   }
 }
+
+/** Used by the sitemap: published slugs only. */
+export async function getPublishedSlugs() {
+  try {
+    const [apps, posts] = await Promise.all([
+      cmsListAll(APPWRITE_COLLECTIONS.apps, [query.equal('isPublished', true)]),
+      cmsListAll(APPWRITE_COLLECTIONS.blogPosts, [
+        query.equal('status', 'published'),
+      ]),
+    ]);
+    return {
+      apps: apps.map((a) => ({ slug: a.slug, updatedAt: a.updatedAt })),
+      posts: posts.map((p) => ({ slug: p.slug, updatedAt: p.updatedAt })),
+    };
+  } catch (err) {
+    console.error('[cms] sitemap slugs failed:', err);
+    return { apps: [], posts: [] };
+  }
+}
+
+export { normalizeDocument, isAppwriteConfigured, isRemoteCmsEnabled };
