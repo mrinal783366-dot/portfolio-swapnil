@@ -28,6 +28,17 @@ providers may also require `SQL_PORT` and `SQL_SSL=true`.
 
 Vercel automatically rebuilds and deploys every push to `main`.
 
+## App binaries and downloads
+
+APK/ZIP/exe and other app packages are uploaded from the admin panel into the
+Appwrite `media` bucket. The browser uploads large files directly to Appwrite
+in 5 MB chunks using a short-lived JWT, so Vercel's serverless request-body
+limit does not apply. The current Appwrite plan caps each file at **50 MB**.
+For larger binaries, paste a direct download URL (for example a GitHub release
+asset) into the admin download-link field instead. Public download buttons use
+`/api/downloads/{id}`, which streams Appwrite files with
+`Content-Disposition: attachment` so the browser saves the file immediately.
+
 ## Notes
 
 - `next.config.ts` intentionally omits `output: 'standalone'`; Vercel builds

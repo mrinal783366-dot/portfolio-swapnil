@@ -3,7 +3,6 @@ import {
   ADMIN_COOKIE_NAME,
   adminCookieOptions,
   createAdminToken,
-  isAppwriteConfigured,
   recordAuditLog,
   verifyAppwriteAdmin,
   verifyLocalAdmin,
@@ -32,9 +31,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = isAppwriteConfigured()
-      ? await verifyAppwriteAdmin(email, password)
-      : await verifyLocalAdmin(email, password);
+    // Use the password configured in the environment when it exists (local
+    // development). Production has no ADMIN_PASSWORD and authenticates against
+    // the Appwrite administrator account instead.
+    const result = process.env.ADMIN_PASSWORD
+      ? await verifyLocalAdmin(email, password)
+      : await verifyAppwriteAdmin(email, password);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 401 });
     }

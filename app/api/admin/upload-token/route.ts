@@ -113,8 +113,11 @@ export async function POST(req: NextRequest) {
   }
 
   const { endpoint, projectId, bucketId } = getAppwriteConfig();
-  const email = process.env.APPWRITE_UPLOADER_EMAIL;
-  const password = process.env.APPWRITE_UPLOADER_PASSWORD;
+  const email =
+    process.env.APPWRITE_UPLOADER_EMAIL || process.env.APPWRITE_SERVICE_EMAIL;
+  const password =
+    process.env.APPWRITE_UPLOADER_PASSWORD ||
+    process.env.APPWRITE_SERVICE_PASSWORD;
 
   if (!endpoint || !projectId) {
     return NextResponse.json({ error: 'Appwrite is not configured.' }, { status: 503 });
@@ -123,7 +126,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Binary uploads are not configured. Set APPWRITE_UPLOADER_EMAIL and APPWRITE_UPLOADER_PASSWORD.',
+          'Binary uploads are not configured. Set APPWRITE_UPLOADER_EMAIL / APPWRITE_UPLOADER_PASSWORD or APPWRITE_SERVICE_EMAIL / APPWRITE_SERVICE_PASSWORD.',
       },
       { status: 503 }
     );
@@ -152,7 +155,7 @@ export async function POST(req: NextRequest) {
       projectId,
       bucketId,
       jwt,
-      maxFileSize: 50_000_000,
+      maxFileSize: 50 * 1024 * 1024,
       chunkSize: 5 * 1024 * 1024,
       allowedExtensions: [
         'jpg',

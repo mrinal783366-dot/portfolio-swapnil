@@ -151,10 +151,13 @@ export default function AdminOverviewPage() {
   const [appPlatforms, setAppPlatforms] = useState<string[]>(['Android']);
   const [appDownloadLabel, setAppDownloadLabel] = useState('Download App');
   const [appDownloadUrl, setAppDownloadUrl] = useState('');
+  const [appDownloadFileId, setAppDownloadFileId] = useState('');
   const [appDownloadFileName, setAppDownloadFileName] = useState('');
+  const [appDownloadFileSize, setAppDownloadFileSize] = useState(0);
   const [appFeatured, setAppFeatured] = useState(true);
   const [appPublished, setAppPublished] = useState(true);
   const [uploadingBinary, setUploadingBinary] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [savingApp, setSavingApp] = useState(false);
 
   // App Updates tab state
@@ -281,10 +284,16 @@ export default function AdminOverviewPage() {
 
   const handleBinaryUpload = async (file: File) => {
     setUploadingBinary(true);
+    setUploadProgress(0);
     try {
-      const uploaded = await uploadFileToStorage(file, { idToken });
+      const uploaded = await uploadFileToStorage(file, {
+        idToken,
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       setAppDownloadUrl(uploaded.downloadUrl);
+      setAppDownloadFileId(uploaded.fileId);
       setAppDownloadFileName(uploaded.fileName);
+      setAppDownloadFileSize(uploaded.fileSize);
       if (!appDownloadLabel || appDownloadLabel === 'Download App') {
         const ext = (uploaded.fileName.split('.').pop() || 'App').toUpperCase();
         setAppDownloadLabel(`Download ${ext}`);
@@ -294,6 +303,7 @@ export default function AdminOverviewPage() {
       toast(err instanceof Error ? err.message : 'File upload failed.', 'error');
     } finally {
       setUploadingBinary(false);
+      setUploadProgress(0);
     }
   };
 
@@ -308,7 +318,9 @@ export default function AdminOverviewPage() {
               platform: appPlatforms[0] || 'Download',
               label: appDownloadLabel.trim() || 'Download',
               downloadUrl: appDownloadUrl.trim(),
+              fileId: appDownloadFileId,
               fileName: appDownloadFileName,
+              fileSize: appDownloadFileSize,
               version: appVersion.trim() || '1.0.0',
               isActive: true,
             },
@@ -353,7 +365,9 @@ export default function AdminOverviewPage() {
       setAppImage('');
       setAppLogo('');
       setAppDownloadUrl('');
+      setAppDownloadFileId('');
       setAppDownloadFileName('');
+      setAppDownloadFileSize(0);
       setAppDownloadLabel('Download App');
       setShowAppForm(false);
       await loadAllData();
@@ -988,7 +1002,7 @@ export default function AdminOverviewPage() {
                 {/* Download File or URL */}
                 <div className="rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF]/60 dark:bg-[#181A1F]/60 p-4 space-y-3">
                   <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                    Download Link or App File (optional)
+                    Download Link or App File (optional · up to 50 MB)
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                     <input
@@ -1005,7 +1019,13 @@ export default function AdminOverviewPage() {
                     />
                     <label className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] px-3 py-2 text-xs font-medium hover:border-[#38BDF8] cursor-pointer">
                       <Upload className="h-3.5 w-3.5" />
-                      <span>{uploadingBinary ? 'Uploading...' : 'Upload APK/Zip'}</span>
+                      <span>
+                        {uploadingBinary
+                          ? uploadProgress > 0
+                            ? `Uploading ${uploadProgress}%`
+                            : 'Uploading...'
+                          : 'Upload APK/Zip'}
+                      </span>
                       <input
                         type="file"
                         disabled={uploadingBinary}

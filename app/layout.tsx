@@ -5,9 +5,9 @@ import { Providers } from '@/components/providers';
 // Fonts are self-hosted in /public/fonts and declared in globals.css so the
 // build never depends on an outbound request to fonts.googleapis.com.
 
-const siteTitle = 'Swapnil Biswas — Developer Portfolio & App Studio';
+const siteTitle = 'Swapnil Biswas — Developer Portfolio & Apps';
 const siteDescription =
-  'Personal developer portfolio, software applications, Maya Studio & Neel Studio projects, engineering essays, and social hub by Swapnil Biswas.';
+  'Personal developer portfolio, software applications, upcoming releases, notices, and social hub by Swapnil Biswas.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || 'http://localhost:3000'),

@@ -129,7 +129,7 @@ export async function uploadFileToStorage(
   }
   if (file.size > token.maxFileSize) {
     throw new Error(
-      `The file is too large. Maximum size is ${Math.floor(token.maxFileSize / 1_000_000)} MB.`
+      `The file is too large. Maximum size is ${Math.floor(token.maxFileSize / (1024 * 1024))} MB.`
     );
   }
 

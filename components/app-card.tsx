@@ -17,11 +17,25 @@ export interface AppCardItem {
   platforms: string[];
   averageRating: number;
   reviewCount: number;
-  downloads?: Array<{ id: number; label: string; downloadUrl: string }>;
+  downloads?: Array<{
+    id: number;
+    label: string;
+    downloadUrl: string;
+    platform?: string;
+    fileId?: string;
+    fileName?: string;
+  }>;
 }
 
 export function AppCard({ app }: { app: AppCardItem }) {
   const primaryDownload = app.downloads?.[0];
+  const isWebDestination =
+    primaryDownload &&
+    !primaryDownload.fileId &&
+    !primaryDownload.downloadUrl.startsWith('/uploads/') &&
+    (primaryDownload.platform?.toLowerCase() === 'web app' ||
+      primaryDownload.downloadUrl.toLowerCase().includes('play.google.com') ||
+      primaryDownload.downloadUrl.toLowerCase().includes('apps.apple.com'));
 
   return (
     <article className="group flex flex-col rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white/95 dark:bg-[#22252B]/95 backdrop-blur-sm overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#38BDF8]">
@@ -79,13 +93,16 @@ export function AppCard({ app }: { app: AppCardItem }) {
 
           <div className="flex items-center gap-2.5">
             {primaryDownload ? (
-              <Link
-                href={`/apps/${app.slug}#downloads`}
+              <a
+                href={`/api/downloads/${primaryDownload.id}`}
+                {...(isWebDestination
+                  ? { target: '_blank', rel: 'noopener noreferrer' }
+                  : { download: primaryDownload.fileName || '' })}
                 className="btn-3d-download flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold whitespace-nowrap"
               >
                 <Download className="h-4 w-4 shrink-0" />
                 Download v{app.version}
-              </Link>
+              </a>
             ) : (
               <Link
                 href={`/apps/${app.slug}`}

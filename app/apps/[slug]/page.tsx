@@ -152,7 +152,8 @@ export default async function AppDetailPage({
               {downloads.length > 0 ? (
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <a
-                    href="#downloads"
+                    href={`/api/downloads/${downloads[0].id}`}
+                    download={downloads[0].fileName || ''}
                     className="btn-3d-download inline-flex items-center gap-2.5 rounded-2xl px-7 py-3.5 text-base font-bold whitespace-nowrap"
                   >
                     <Download className="h-5 w-5" />

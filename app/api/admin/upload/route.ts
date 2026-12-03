@@ -11,7 +11,7 @@ import {
 import { recordAuditLog, requireAdmin } from '@/lib/auth-server';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-const MAX_UPLOAD_BYTES = 50_000_000;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 const ALLOWED_IMAGE_EXTENSIONS = new Set([
   'jpg',
