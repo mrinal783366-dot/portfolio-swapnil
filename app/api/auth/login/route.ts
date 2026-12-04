@@ -3,6 +3,7 @@ import {
   ADMIN_COOKIE_NAME,
   adminCookieOptions,
   createAdminToken,
+  isAppwriteConfigured,
   recordAuditLog,
   verifyAppwriteAdmin,
   verifyLocalAdmin,
@@ -31,12 +32,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Use the password configured in the environment when it exists (local
-    // development). Production has no ADMIN_PASSWORD and authenticates against
-    // the Appwrite administrator account instead.
-    const result = process.env.ADMIN_PASSWORD
-      ? await verifyLocalAdmin(email, password)
-      : await verifyAppwriteAdmin(email, password);
+    // Authenticate against Appwrite whenever it is configured. This keeps
+    // hosted and local admin sign-in bound to the same database-backed account.
+    // The local env password is only a fallback for a backend-less setup.
+    const result = isAppwriteConfigured()
+      ? await verifyAppwriteAdmin(email, password)
+      : await verifyLocalAdmin(email, password);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 401 });
     }
