@@ -2,11 +2,19 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Film,
+  Image as ImageIcon,
+  Plus,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useAuth, useToast } from './providers';
 import { AdminImageField } from './admin-image-field';
 import { slugify } from '@/lib/validation';
-import { uploadFileToStorage } from '@/lib/upload-client';
+import { uploadFileToStorage, uploadImageToStorage } from '@/lib/upload-client';
 
 export interface AppFormInitial {
   id?: number;
@@ -92,14 +100,84 @@ export function AdminAppForm({
   const { idToken } = useAuth();
   const { toast } = useToast();
 
-  const [form, setForm] = useState<AppFormInitial>(initial ?? emptyInitial);
+  const [form, setForm] = useState<AppFormInitial>(() => {
+    const base = initial ?? emptyInitial;
+    return {
+      ...emptyInitial,
+      ...base,
+      logoUrl: base.logoUrl ?? '',
+      coverImageUrl: base.coverImageUrl ?? '',
+      platforms: Array.isArray(base.platforms) ? base.platforms : [],
+      features: base.features ?? [],
+      downloads: base.downloads ?? [],
+      media: (base.media ?? []).map((m) => ({
+        mediaType: m.mediaType === 'video' ? 'video' : 'screenshot',
+        mediaUrl: m.mediaUrl ?? '',
+        altText: m.altText ?? '',
+      })),
+      changelogs: base.changelogs ?? [],
+    };
+  });
   const [platformsInput, setPlatformsInput] = useState(
     (initial?.platforms ?? ['Web App']).join(', ')
   );
   const [saving, setSaving] = useState(false);
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
+  const [uploadingMediaIndex, setUploadingMediaIndex] = useState<number | null>(null);
+  const [mediaProgress, setMediaProgress] = useState(0);
 
   const isEdit = Boolean(initial?.id);
+
+  const addMedia = (mediaType: 'screenshot' | 'video') => {
+    setForm((prev) => ({
+      ...prev,
+      media: [...prev.media, { mediaType, mediaUrl: '', altText: '' }],
+    }));
+  };
+
+  const moveMedia = (idx: number, direction: -1 | 1) => {
+    setForm((prev) => {
+      const target = idx + direction;
+      if (target < 0 || target >= prev.media.length) return prev;
+      const next = [...prev.media];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return { ...prev, media: next };
+    });
+  };
+
+  const handleMediaUpload = async (idx: number, file: File) => {
+    const isVideo =
+      file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    setUploadingMediaIndex(idx);
+    setMediaProgress(0);
+    try {
+      const uploaded = isVideo
+        ? await uploadFileToStorage(file, { idToken, onProgress: setMediaProgress })
+        : await uploadImageToStorage(file, {
+            idToken,
+            variant: 'auto',
+            onProgress: setMediaProgress,
+          });
+      setForm((prev) => {
+        const next = [...prev.media];
+        const current = next[idx];
+        if (!current) return prev;
+        next[idx] = {
+          ...current,
+          mediaType: isVideo ? 'video' : 'screenshot',
+          mediaUrl: uploaded.viewUrl,
+        };
+        return { ...prev, media: next };
+      });
+      toast(isVideo ? 'Video uploaded to storage.' : 'Screenshot uploaded to storage.');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Media upload failed.', 'error');
+    } finally {
+      setUploadingMediaIndex(null);
+      setMediaProgress(0);
+    }
+  };
 
   const handleDownloadUpload = async (idx: number, file: File) => {
     setUploadingIndex(idx);
@@ -143,11 +221,31 @@ export function AdminAppForm({
 
     const payload = {
       ...form,
+      // Icon and cover are independent fields: never copy one into the other.
+      logoUrl: form.logoUrl.trim(),
+      coverImageUrl: form.coverImageUrl.trim(),
       slug: form.slug.trim() || slugify(form.name),
       platforms: platformsInput
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
+      features: form.features.filter(
+        (f) => f.title.trim().length > 0 && f.description.trim().length > 0
+      ),
+      changelogs: form.changelogs.filter(
+        (c) =>
+          c.version.trim().length > 0 &&
+          c.title.trim().length > 0 &&
+          c.description.trim().length > 0 &&
+          c.releaseDate.trim().length > 0
+      ),
+      media: form.media
+        .filter((m) => m.mediaUrl.trim().length > 0)
+        .map((m) => ({
+          mediaType: m.mediaType,
+          mediaUrl: m.mediaUrl.trim(),
+          altText: (m.altText ?? '').trim(),
+        })),
     };
 
     try {
@@ -296,20 +394,28 @@ export function AdminAppForm({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <AdminImageField
             id="app-logo"
-            label="Logo Image URL"
+            label="App Icon (logo)"
+            variant="icon"
             value={form.logoUrl}
             onChange={(url) => setForm({ ...form, logoUrl: url })}
+            hint="Square 1:1 (4:4). Shown as the app icon on cards, the app page header and admin lists. Auto-cropped to 512×512 WebP."
           />
           <AdminImageField
             id="app-cover"
-            label="Cover Image URL"
+            label="Cover Image (banner)"
+            variant="cover"
             value={form.coverImageUrl}
             onChange={(url) => setForm({ ...form, coverImageUrl: url })}
+            hint="Wide 16:9 banner. Shown on the app card and at the top of the app page. It is never used as the app icon. Auto-cropped to 1600×900 WebP."
           />
         </div>
+        <p className="text-[11px] leading-relaxed text-[#64748B] dark:text-[#8B93A1]">
+          The icon and cover are stored separately. If no cover is uploaded, the card shows a
+          styled placeholder banner instead of stretching the icon.
+        </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
@@ -606,6 +712,192 @@ export function AdminAppForm({
             </button>
           </div>
         ))}
+      </div>
+
+      {/* Screenshots & Videos */}
+      <div className="rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Screenshots &amp; Videos</h2>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[#64748B] dark:text-[#8B93A1]">
+              Shown in the &ldquo;Screenshots &amp; Media&rdquo; gallery on the app page. Upload
+              images or MP4/WebM videos (up to 50 MB), or paste a direct URL.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => addMedia('screenshot')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7DCF2] dark:border-[#343944] px-3 py-1.5 text-xs font-medium hover:border-[#38BDF8] cursor-pointer"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              Add Screenshot
+            </button>
+            <button
+              type="button"
+              onClick={() => addMedia('video')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7DCF2] dark:border-[#343944] px-3 py-1.5 text-xs font-medium hover:border-[#38BDF8] cursor-pointer"
+            >
+              <Film className="h-3.5 w-3.5" />
+              Add Video
+            </button>
+          </div>
+        </div>
+
+        {form.media.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-[#C7DCF2] dark:border-[#343944] px-4 py-5 text-center text-xs text-[#64748B] dark:text-[#8B93A1]">
+            No screenshots or videos yet. Add at least one to populate the app gallery.
+          </p>
+        ) : null}
+
+        {form.media.map((item, idx) => {
+          const isVideo = item.mediaType === 'video';
+          const uploadingThis = uploadingMediaIndex === idx;
+          return (
+            <div
+              key={idx}
+              className="border-t border-[#C7DCF2] dark:border-[#343944] pt-4"
+            >
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="w-full sm:w-40 aspect-video rounded-xl border border-[#C7DCF2] dark:border-[#343944] bg-[#E0EEFC] dark:bg-[#181A1F] overflow-hidden shrink-0 flex items-center justify-center">
+                  {item.mediaUrl.trim() ? (
+                    isVideo ? (
+                      <video
+                        src={item.mediaUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <img
+                        src={item.mediaUrl}
+                        alt={item.altText || 'Screenshot preview'}
+                        className="w-full h-full object-cover"
+                      />
+                    )
+                  ) : isVideo ? (
+                    <Film className="h-6 w-6 text-[#0284C7] dark:text-[#7DD3FC]" />
+                  ) : (
+                    <ImageIcon className="h-6 w-6 text-[#0284C7] dark:text-[#7DD3FC]" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <select
+                      aria-label="Media type"
+                      value={item.mediaType}
+                      onChange={(e) => {
+                        const next = [...form.media];
+                        next[idx] = {
+                          ...next[idx],
+                          mediaType: e.target.value as 'screenshot' | 'video',
+                        };
+                        setForm({ ...form, media: next });
+                      }}
+                      className="sm:col-span-3 rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3 py-2 text-xs"
+                    >
+                      <option value="screenshot">Screenshot</option>
+                      <option value="video">Video</option>
+                    </select>
+                    <input
+                      value={item.mediaUrl}
+                      onChange={(e) => {
+                        const next = [...form.media];
+                        next[idx] = { ...next[idx], mediaUrl: e.target.value };
+                        setForm({ ...form, media: next });
+                      }}
+                      placeholder="https://... or upload a file"
+                      aria-label="Media URL"
+                      className="sm:col-span-9 rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <input
+                    value={item.altText ?? ''}
+                    onChange={(e) => {
+                      const next = [...form.media];
+                      next[idx] = { ...next[idx], altText: e.target.value };
+                      setForm({ ...form, media: next });
+                    }}
+                    placeholder="Caption / alt text (optional)"
+                    aria-label="Media caption"
+                    className="w-full rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-[#EEF6FF] dark:bg-[#181A1F] px-3 py-2 text-xs"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className={`inline-flex items-center gap-1.5 rounded-lg border border-[#C7DCF2] dark:border-[#343944] bg-white dark:bg-[#22252B] px-3 py-1.5 text-xs font-medium hover:border-[#38BDF8] cursor-pointer whitespace-nowrap ${
+                        uploadingMediaIndex !== null ? 'opacity-60 pointer-events-none' : ''
+                      }`}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingThis
+                          ? mediaProgress > 0 && mediaProgress < 100
+                            ? `Uploading ${mediaProgress}%`
+                            : 'Uploading...'
+                          : isVideo
+                            ? 'Upload video'
+                            : 'Upload screenshot'}
+                      </span>
+                      <input
+                        type="file"
+                        accept={
+                          isVideo
+                            ? 'video/mp4,video/webm,video/quicktime'
+                            : 'image/jpeg,image/png,image/webp,image/avif,image/gif'
+                        }
+                        disabled={uploadingMediaIndex !== null}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleMediaUpload(idx, file);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => moveMedia(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label="Move media up"
+                      className="rounded-lg border border-[#C7DCF2] dark:border-[#343944] p-1.5 text-[#475569] dark:text-[#9CA3AF] hover:border-[#38BDF8] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveMedia(idx, 1)}
+                      disabled={idx === form.media.length - 1}
+                      aria-label="Move media down"
+                      className="rounded-lg border border-[#C7DCF2] dark:border-[#343944] p-1.5 text-[#475569] dark:text-[#9CA3AF] hover:border-[#38BDF8] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          media: prev.media.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      aria-label="Remove media"
+                      className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <span className="text-[11px] text-[#64748B] dark:text-[#8B93A1]">
+                      {isVideo
+                        ? 'MP4 / WebM up to 50 MB, or a direct video URL.'
+                        : 'JPG / PNG / WebP up to 25 MB — resized to max 1600px WebP.'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Changelogs */}

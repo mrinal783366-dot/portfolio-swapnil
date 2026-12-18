@@ -227,8 +227,10 @@ export function AdminBlogForm({
         <AdminImageField
           id="post-cover"
           label="Cover Image URL"
+          variant="cover"
           value={form.coverImageUrl}
           onChange={(url) => setForm({ ...form, coverImageUrl: url })}
+          hint="Wide 16:9 article banner. Auto-cropped to 1600×900 WebP."
         />
         <div>
           <label htmlFor="post-tags" className="block text-xs font-medium text-[#475569] mb-1">

@@ -189,6 +189,7 @@ export default function AdminProfilePage() {
             <AdminImageField
               id="profile-avatar"
               label="Portrait / Avatar Image URL"
+              variant="avatar"
               value={form.avatarUrl}
               onChange={(url) => setForm({ ...form, avatarUrl: url })}
             />

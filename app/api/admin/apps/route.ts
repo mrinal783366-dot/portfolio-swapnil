@@ -92,8 +92,9 @@ export async function POST(req: NextRequest) {
       shortDescription: data.shortDescription,
       fullDescription: data.fullDescription || data.shortDescription,
       categoryId: data.categoryId ?? null,
-      logoUrl: data.logoUrl || data.coverImageUrl || '',
-      coverImageUrl: data.coverImageUrl || data.logoUrl || '',
+      // Icon (logo) and cover are independent media slots — never cross-fill.
+      logoUrl: data.logoUrl || '',
+      coverImageUrl: data.coverImageUrl || '',
       version: data.version,
       releaseDate: data.releaseDate ?? '',
       updatedReleaseDate: data.updatedReleaseDate ?? '',

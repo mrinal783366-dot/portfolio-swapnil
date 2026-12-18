@@ -71,7 +71,7 @@ export async function POST(
         slug: uniqueSlug,
         excerpt: data.description.slice(0, 260),
         content: `## ${app.name} v${data.version} — ${data.title}\n\n${data.description}\n\nView and download on the [${app.name} page](/apps/${app.slug}).`,
-        coverImageUrl: app.coverImageUrl || app.logoUrl || '',
+        coverImageUrl: app.coverImageUrl || '',
         authorName: 'Swapnil Biswas',
         categoryId: 1,
         contentType: 'App Releases',

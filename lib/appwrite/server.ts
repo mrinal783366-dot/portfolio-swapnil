@@ -629,6 +629,14 @@ export function isAllowedImageType(mimeType: string): boolean {
   );
 }
 
+export function isAllowedVideoFile(name: string, mimeType: string): boolean {
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  return (
+    ['mp4', 'webm', 'mov', 'm4v'].includes(extension) ||
+    mimeType.startsWith('video/')
+  );
+}
+
 export function isAllowedAppFile(name: string, mimeType: string): boolean {
   const extension = name.split('.').pop()?.toLowerCase() ?? '';
   const allowedExtensions = new Set([

@@ -39,6 +39,13 @@ asset) into the admin download-link field instead. Public download buttons use
 `/api/downloads/{id}`, which streams Appwrite files with
 `Content-Disposition: attachment` so the browser saves the file immediately.
 
+## App icons, covers and media
+
+- **App icon (`apps.logoUrl`)** — a strict 1:1 (4:4) square. Icon uploads from the admin panel are centre-cropped (transparent padding trimmed) and stored as 512×512 WebP. Icons render in square tiles on app cards, the app page header, homepage pipeline cards and admin lists.
+- **Cover image (`apps.coverImageUrl`)** — a 16:9 banner, auto-cropped and stored as WebP (max 1600px wide). Covers render on app cards and at the top of the app page. Icon and cover are independent fields: neither falls back to the other, and a missing cover renders a styled placeholder banner instead of stretching the icon.
+- **Screenshots & videos (`app_media`)** — managed from the app editor's "Screenshots & Videos" section (image upload up to 25 MB, MP4/WebM up to 50 MB, or direct URLs), reorderable and shown in the app page gallery.
+- Large binaries still upload directly to Appwrite in 5 MB chunks via a short-lived JWT; single-chunk files use a plain multipart request.
+
 ## Notes
 
 - `next.config.ts` intentionally omits `output: 'standalone'`; Vercel builds

@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Download, Star } from 'lucide-react';
-import { SafeImage } from './safe-image';
+import { AppIcon } from './app-icon';
+import { AppCover } from './app-cover';
 
 export interface AppCardItem {
   id: number;
@@ -38,32 +39,49 @@ export function AppCard({ app }: { app: AppCardItem }) {
       primaryDownload.downloadUrl.toLowerCase().includes('apps.apple.com'));
 
   return (
-    <article className="group flex flex-col rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white/95 dark:bg-[#22252B]/95 backdrop-blur-sm overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#38BDF8]">
+    <article className="group relative flex flex-col rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white/95 dark:bg-[#22252B]/95 backdrop-blur-sm overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#38BDF8] hover:shadow-[0_18px_40px_-24px_rgba(2,132,199,0.55)]">
+      {/* Cover banner (16:9) — uses only the cover image, never the icon */}
       <Link
         href={`/apps/${app.slug}`}
-        className="block aspect-[16/10] overflow-hidden bg-[#E0EEFC] dark:bg-[#2B2F37]"
+        aria-label={`${app.name} — view details`}
+        className="relative block aspect-video overflow-hidden bg-[#E0EEFC] dark:bg-[#181A1F]"
       >
-        <SafeImage
-          src={app.coverImageUrl || app.logoUrl}
-          alt={`${app.name} preview`}
-          fallbackLabel={app.name}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        <AppCover
+          src={app.coverImageUrl}
+          name={app.name}
+          className="transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </Link>
 
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-2 text-xs text-[#475569] dark:text-[#9CA3AF] mb-2">
+      <div className="relative flex flex-1 flex-col px-5 sm:px-6 pb-5 sm:pb-6">
+        {/* App icon (1:1 / 4:4) — uses only the icon image */}
+        <div className="-mt-9 mb-3 flex items-end justify-between gap-3">
+          <Link
+            href={`/apps/${app.slug}`}
+            aria-label={`${app.name} icon`}
+            className="shrink-0"
+          >
+            <AppIcon
+              src={app.logoUrl}
+              name={app.name}
+              className="h-[72px] w-[72px] rounded-2xl border border-black/5 dark:border-white/10 shadow-lg ring-4 ring-white dark:ring-[#22252B]"
+              textClassName="text-2xl"
+            />
+          </Link>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-xs text-[#475569] dark:text-[#9CA3AF]">
           <span className="truncate">
             {app.categoryName} · v{app.version}
           </span>
-          <span className="shrink-0 font-semibold text-[#0284C7] dark:text-[#7DD3FC]">
+          <span className="shrink-0 rounded-full bg-[#38BDF8]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#0284C7] dark:text-[#7DD3FC]">
             {app.status}
           </span>
         </div>
 
         <Link
           href={`/apps/${app.slug}`}
-          className="text-lg font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC] transition-colors"
+          className="mt-1.5 text-lg font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC] transition-colors"
         >
           {app.name}
         </Link>

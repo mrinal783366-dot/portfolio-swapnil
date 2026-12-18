@@ -188,6 +188,7 @@ export default function AdminSocialsPage() {
               <AdminImageField
                 id="soc-img"
                 label="Profile Picture URL"
+                variant="avatar"
                 value={form.imageUrl}
                 onChange={(url) => setForm({ ...form, imageUrl: url })}
               />

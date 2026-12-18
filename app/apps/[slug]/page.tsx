@@ -8,6 +8,7 @@ import { DownloadButtons } from '@/components/download-buttons';
 import { MediaGallery } from '@/components/media-gallery';
 import { AppReviews } from '@/components/app-reviews';
 import { AppCard } from '@/components/app-card';
+import { AppIcon } from '@/components/app-icon';
 import { getAppBySlug, getSiteIdentity } from '@/src/db/queries.ts';
 
 export const dynamic = 'force-dynamic';
@@ -100,14 +101,13 @@ export default async function AppDetailPage({
         {/* Application Identity Header */}
         <header className="space-y-8">
           <div className="flex flex-col md:flex-row md:items-start gap-6">
-            <div className="h-20 w-20 rounded-2xl border border-[#C7DCF2] dark:border-[#343944] overflow-hidden bg-[#E0EEFC] dark:bg-[#22252B] shrink-0">
-              <SafeImage
-                src={app.logoUrl || app.coverImageUrl}
-                alt={`${app.name} icon`}
-                fallbackLabel={app.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            {/* App icon: square 1:1 (4:4), uses only logoUrl */}
+            <AppIcon
+              src={app.logoUrl}
+              name={app.name}
+              className="h-24 w-24 rounded-3xl border border-[#C7DCF2] dark:border-[#343944] shadow-sm"
+              textClassName="text-3xl"
+            />
 
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569] dark:text-[#9CA3AF]">
@@ -164,11 +164,12 @@ export default async function AppDetailPage({
             </div>
           </div>
 
+          {/* Cover banner: 16:9, uses only coverImageUrl */}
           {app.coverImageUrl ? (
-            <div className="aspect-[16/9] rounded-2xl border border-[#C7DCF2] dark:border-[#343944] overflow-hidden bg-[#E0EEFC] dark:bg-[#22252B]">
+            <div className="aspect-video rounded-2xl border border-[#C7DCF2] dark:border-[#343944] overflow-hidden bg-[#E0EEFC] dark:bg-[#22252B]">
               <SafeImage
                 src={app.coverImageUrl}
-                alt={`${app.name} cover preview`}
+                alt={`${app.name} cover`}
                 fallbackLabel={app.name}
                 className="w-full h-full object-cover"
               />

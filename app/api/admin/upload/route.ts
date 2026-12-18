@@ -3,8 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  AppwriteRequestError,
   isAllowedAppFile,
   isAllowedImageType,
+  isAllowedVideoFile,
   isAppwriteConfigured,
   uploadStorageFile,
 } from '@/lib/appwrite/server';
@@ -62,8 +64,9 @@ export async function POST(req: NextRequest) {
     const ext = safeName.split('.').pop()?.toLowerCase() ?? '';
     const isImg = isAllowedImageType(file.type) || ALLOWED_IMAGE_EXTENSIONS.has(ext);
     const isApp = isAllowedAppFile(safeName, file.type);
+    const isVideo = isAllowedVideoFile(safeName, file.type);
 
-    if (!isImg && !isApp) {
+    if (!isImg && !isApp && !isVideo) {
       return NextResponse.json(
         { error: `File type ".${ext || 'unknown'}" is not allowed.` },
         { status: 400 }
@@ -121,9 +124,10 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error('File upload failed:', err);
-    return NextResponse.json(
-      { error: 'Unable to upload file right now.' },
-      { status: 500 }
-    );
+    const message =
+      err instanceof AppwriteRequestError && err.message
+        ? err.message
+        : 'Unable to upload file right now.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

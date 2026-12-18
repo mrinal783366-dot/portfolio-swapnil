@@ -4,12 +4,15 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AdminShell } from '@/components/admin-shell';
+import { AppIcon } from '@/components/app-icon';
 import { useAuth, useToast } from '@/components/providers';
 
 interface AdminAppRow {
   id: number;
   name: string;
   slug: string;
+  logoUrl?: string | null;
+  coverImageUrl?: string | null;
   version: string;
   status: string;
   featured: boolean;
@@ -127,12 +130,22 @@ export default function AdminAppsPage() {
                   {apps.map((app) => (
                     <tr key={app.id} className="hover:bg-[#EEF6FF] dark:hover:bg-[#2B2F37]">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                          {app.name}
-                        </p>
-                        <p className="text-xs font-mono text-[#475569] dark:text-[#9CA3AF]">
-                          /apps/{app.slug}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <AppIcon
+                            src={app.logoUrl}
+                            name={app.name}
+                            className="h-10 w-10 rounded-xl border border-[#C7DCF2] dark:border-[#343944]"
+                            textClassName="text-sm"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                              {app.name}
+                            </p>
+                            <p className="text-xs font-mono text-[#475569] dark:text-[#9CA3AF]">
+                              /apps/{app.slug}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">
                         v{app.version}

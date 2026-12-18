@@ -14,6 +14,8 @@ import {
 import { PublicShell } from '@/components/public-shell';
 import { SafeImage } from '@/components/safe-image';
 import { AppCard } from '@/components/app-card';
+import { AppCover } from '@/components/app-cover';
+import { AppIcon } from '@/components/app-icon';
 import { NewsletterForm } from '@/components/newsletter-form';
 import {
   SocialPlatformIcon,
@@ -371,16 +373,14 @@ export default async function HomePage() {
                   href={`/apps/${app.slug}`}
                   className="group flex flex-col rounded-2xl border border-[#C7DCF2] dark:border-[#343944] bg-white/95 dark:bg-[#22252B]/95 backdrop-blur-sm overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#38BDF8]"
                 >
-                  {(app.coverImageUrl || app.logoUrl) ? (
-                    <div className="aspect-[16/9] overflow-hidden bg-[#E0EEFC] dark:bg-[#2B2F37]">
-                      <SafeImage
-                        src={app.coverImageUrl || app.logoUrl}
-                        alt={app.name}
-                        fallbackLabel={app.name}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                      />
-                    </div>
-                  ) : null}
+                  {/* Cover banner (16:9) — cover image only, styled placeholder when missing */}
+                  <div className="relative aspect-video overflow-hidden bg-[#E0EEFC] dark:bg-[#181A1F]">
+                    <AppCover
+                      src={app.coverImageUrl}
+                      name={app.name}
+                      className="transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </div>
                   <div className="p-5 sm:p-6 flex-1 flex flex-col space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -401,9 +401,18 @@ export default async function HomePage() {
                         v{app.version}
                       </span>
                     </div>
-                    <h3 className="text-lg font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC]">
-                      {app.name}
-                    </h3>
+                    <div className="flex items-center gap-3">
+                      {/* App icon: square 1:1 (4:4) */}
+                      <AppIcon
+                        src={app.logoUrl}
+                        name={app.name}
+                        className="h-11 w-11 rounded-xl border border-[#C7DCF2] dark:border-[#343944] shadow-sm"
+                        textClassName="text-base"
+                      />
+                      <h3 className="text-lg font-semibold text-[#0F172A] dark:text-[#F1F5F9] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC]">
+                        {app.name}
+                      </h3>
+                    </div>
                     <p className="text-sm text-[#475569] dark:text-[#9CA3AF] line-clamp-2 flex-1">
                       {app.shortDescription}
                     </p>

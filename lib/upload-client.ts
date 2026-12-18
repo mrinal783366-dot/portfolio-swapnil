@@ -6,6 +6,8 @@
  * saves files locally under `public/uploads/`.
  */
 
+import { prepareImageForUpload, type ImageUploadVariant } from './image-processing';
+
 export interface UploadedFile {
   fileId: string;
   fileName: string;
@@ -32,6 +34,11 @@ export interface UploadOptions {
   onProgress?: (percent: number) => void;
 }
 
+export interface ImageUploadOptions extends UploadOptions {
+  /** Target slot: icon → 1:1 square, cover → 16:9 banner, auto → resize only. */
+  variant?: ImageUploadVariant;
+}
+
 function extensionOf(name: string): string {
   const index = name.lastIndexOf('.');
   return index >= 0 ? name.slice(index + 1).toLowerCase() : '';
@@ -51,6 +58,34 @@ function makeFileId(): string {
 function safeFileName(name: string): string {
   const trimmed = name.trim().replace(/[\\/:*?"<>|]+/g, '-');
   return (trimmed || 'upload.bin').slice(0, 200);
+}
+
+function describeAppwriteError(status: number, rawBody: string): string {
+  let message = '';
+  let type = '';
+  try {
+    const parsed = JSON.parse(rawBody) as { message?: string; type?: string };
+    message = parsed.message ?? '';
+    type = parsed.type ?? '';
+  } catch {
+    message = rawBody.slice(0, 200);
+  }
+
+  if (
+    status === 403 &&
+    (type === 'general_unknown_origin' || /origin/i.test(message))
+  ) {
+    return 'Upload blocked by Appwrite: this website origin is not registered as a Web platform in the Appwrite project.';
+  }
+  if (status === 401 || status === 403) {
+    return `Appwrite rejected the upload (${status}). Check that the uploader account has file write access to the media bucket.${
+      message ? ` ${message}` : ''
+    }`;
+  }
+  if (status === 413) {
+    return 'The file is larger than the storage bucket limit.';
+  }
+  return message || `Upload failed (${status}).`;
 }
 
 async function uploadViaServer(
@@ -137,12 +172,19 @@ export async function uploadFileToStorage(
   const uploadUrl = `${token.endpoint}/storage/buckets/${token.bucketId}/files`;
   const chunkSize = token.chunkSize;
   const total = file.size;
+  const isChunked = total > chunkSize;
 
+  /**
+   * Appwrite chunk protocol:
+   * - single request (<= chunkSize): plain multipart upload, no Content-Range.
+   * - chunked: first chunk carries `Content-Range` and no `x-appwrite-id`; the
+   *   response `$id` is then sent as `x-appwrite-id` on every later chunk.
+   */
   const sendChunk = async (
     blob: Blob,
     start: number,
     end: number,
-    isFirst: boolean
+    uploadId: string
   ) => {
     const form = new FormData();
     form.append('fileId', fileId);
@@ -152,10 +194,12 @@ export async function uploadFileToStorage(
       'X-Appwrite-Project': token.projectId,
       'X-Appwrite-Response-Format': '1.7.0',
       'X-Appwrite-JWT': token.jwt,
-      'Content-Range': `bytes ${start}-${end - 1}/${total}`,
     };
-    if (!isFirst) {
-      chunkHeaders['x-appwrite-id'] = fileId;
+    if (isChunked) {
+      chunkHeaders['Content-Range'] = `bytes ${start}-${end - 1}/${total}`;
+    }
+    if (uploadId) {
+      chunkHeaders['x-appwrite-id'] = uploadId;
     }
 
     const res = await fetch(uploadUrl, {
@@ -166,42 +210,56 @@ export async function uploadFileToStorage(
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      let message = `Upload failed (${res.status}).`;
-      try {
-        const parsed = JSON.parse(detail) as { message?: string };
-        if (parsed.message) message = parsed.message;
-      } catch {
-        /* ignore non-JSON errors */
-      }
-      throw new Error(message);
+      throw new Error(describeAppwriteError(res.status, detail));
     }
 
     return (await res.json()) as { $id?: string };
   };
 
-  if (total <= chunkSize) {
-    await sendChunk(file, 0, total, true);
+  let storedFileId = fileId;
+
+  if (!isChunked) {
+    const created = await sendChunk(file, 0, total, '');
+    storedFileId = created.$id || fileId;
     options.onProgress?.(100);
   } else {
     let start = 0;
-    let first = true;
+    let uploadId = '';
     while (start < total) {
       const end = Math.min(start + chunkSize, total);
-      await sendChunk(file.slice(start, end), start, end, first);
-      first = false;
+      const created = await sendChunk(file.slice(start, end), start, end, uploadId);
+      if (!uploadId) {
+        uploadId = created.$id || fileId;
+        storedFileId = uploadId;
+      }
       start = end;
-      options.onProgress?.(Math.round((start / total) * 100));
+      options.onProgress?.(Math.min(99, Math.round((start / total) * 100)));
     }
+    options.onProgress?.(100);
   }
 
-  const fileUrl = `${token.endpoint}/storage/buckets/${token.bucketId}/files/${fileId}`;
+  const fileUrl = `${token.endpoint}/storage/buckets/${token.bucketId}/files/${storedFileId}`;
 
   return {
-    fileId,
+    fileId: storedFileId,
     fileName,
     fileSize: file.size,
     mimeType: file.type || 'application/octet-stream',
     viewUrl: `${fileUrl}/view?project=${token.projectId}`,
     downloadUrl: `${fileUrl}/download?project=${token.projectId}`,
   };
+}
+
+/**
+ * Prepare an image for its target slot (1:1 icon, 16:9 cover, or auto) and
+ * upload it. Falls back to the original file if processing is not possible.
+ */
+export async function uploadImageToStorage(
+  file: File,
+  options: ImageUploadOptions = {}
+): Promise<UploadedFile> {
+  const prepared = await prepareImageForUpload(file, {
+    variant: options.variant ?? 'auto',
+  });
+  return uploadFileToStorage(prepared, options);
 }

@@ -339,7 +339,7 @@ export default function AdminOverviewPage() {
           fullDescription: appFullDesc.trim() || appShortDesc.trim(),
           categoryId: appCategoryId === '' ? null : Number(appCategoryId),
           coverImageUrl: appImage.trim(),
-          logoUrl: appLogo.trim() || appImage.trim(),
+          logoUrl: appLogo.trim(),
           version: appVersion.trim() || '1.0.0',
           releaseDate: new Date().toISOString().slice(0, 10),
           status: appStatus,
@@ -880,18 +880,22 @@ export default function AdminOverviewPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <AdminImageField
-                    id="quick-app-cover"
-                    label="App Photo / Cover Image (Upload or URL)"
-                    value={appImage}
-                    onChange={setAppImage}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <AdminImageField
                     id="quick-app-logo"
-                    label="App Icon / Logo (optional — uses cover if blank)"
+                    label="App Icon (logo)"
+                    variant="icon"
                     value={appLogo}
                     onChange={setAppLogo}
+                    hint="Square 1:1 (4:4). Shown as the app icon everywhere. Auto-cropped to 512×512 WebP."
+                  />
+                  <AdminImageField
+                    id="quick-app-cover"
+                    label="Cover Image (banner)"
+                    variant="cover"
+                    value={appImage}
+                    onChange={setAppImage}
+                    hint="Wide 16:9 banner for the app card and app page header. Never used as the icon. Auto-cropped to 1600×900 WebP."
                   />
                 </div>
 
@@ -1090,12 +1094,12 @@ export default function AdminOverviewPage() {
                       className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#EEF6FF]/50 dark:hover:bg-[#2B2F37]/50"
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <div className="h-14 w-14 rounded-xl border border-[#C7DCF2] dark:border-[#343944] overflow-hidden bg-[#E0EEFC] dark:bg-[#181A1F] shrink-0 flex items-center justify-center">
-                          {(app.coverImageUrl || app.logoUrl) ? (
+                        <div className="h-14 w-14 aspect-square rounded-xl border border-[#C7DCF2] dark:border-[#343944] overflow-hidden bg-[#E0EEFC] dark:bg-[#181A1F] shrink-0 flex items-center justify-center">
+                          {app.logoUrl ? (
                             <img
-                              src={app.coverImageUrl || app.logoUrl}
-                              alt={app.name}
-                              className="h-full w-full object-cover"
+                              src={app.logoUrl}
+                              alt={`${app.name} icon`}
+                              className="h-full w-full object-contain"
                             />
                           ) : (
                             <AppWindow className="h-6 w-6 text-[#0284C7]" />
@@ -1694,6 +1698,7 @@ export default function AdminOverviewPage() {
                 <AdminImageField
                   id="soc-img-simple"
                   label="Profile Picture (optional)"
+                  variant="avatar"
                   value={socImage}
                   onChange={setSocImage}
                 />
@@ -1952,6 +1957,7 @@ export default function AdminOverviewPage() {
             <AdminImageField
               id="prof-avatar-q"
               label="Your Portrait / Photo"
+              variant="avatar"
               value={profileAvatar}
               onChange={setProfileAvatar}
             />
